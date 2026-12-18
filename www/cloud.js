@@ -29,7 +29,9 @@
     <input id="aNom" placeholder="Nom et prénom" autocomplete="name" hidden>
     <select id="aPdv" aria-label="Point de vente" hidden></select>
     <input id="aEmail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email">
+    <input id="aCode" placeholder="Code reçu par e-mail" inputmode="numeric" autocomplete="one-time-code" hidden>
     <input id="aPass" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password">
+    <input id="aPass2" type="password" placeholder="Répète le nouveau mot de passe" autocomplete="new-password" hidden>
     <button class="btn primary" id="aGo">Se connecter</button>
     <p id="aMsg"></p>
     <button class="link" id="aSwitch">Pas encore de compte ? Créer un compte</button>
@@ -40,24 +42,51 @@
   const $a = id => document.getElementById(id);
   let mode = "login";
   function setMode(m) {
-    mode = m; const up = m === "signup";
-    $a("aTitle").textContent = up ? "Créer un compte" : "Connexion";
-    $a("aSub").textContent = up ? "Un compte par Sales Expert. Tes clients restent privés, seuls tes totaux apparaissent dans le classement." : "Connecte-toi avec ton compte Sales Expert.";
+    mode = m; const up = m === "signup", rs = m === "reset";
+    $a("aTitle").textContent = up ? "Créer un compte" : rs ? "Nouveau mot de passe" : "Connexion";
+    $a("aSub").textContent = up ? "Un compte par Sales Expert. Tes clients restent privés, seuls tes totaux apparaissent dans le classement."
+      : rs ? "Écris le code reçu par e-mail, puis choisis ton nouveau mot de passe. Pas d'e-mail ? Demande à ton admin un mot de passe provisoire."
+      : "Connecte-toi avec ton compte Sales Expert.";
     $a("aNom").hidden = $a("aPdv").hidden = !up;
-    $a("aGo").textContent = up ? "Créer mon compte" : "Se connecter";
-    $a("aSwitch").textContent = up ? "J'ai déjà un compte : me connecter" : "Pas encore de compte ? Créer un compte";
-    $a("aPass").autocomplete = up ? "new-password" : "current-password";
+    $a("aCode").hidden = $a("aPass2").hidden = !rs; $a("aReset").hidden = rs;
+    $a("aPass").placeholder = rs ? "Nouveau mot de passe (8 caractères min.)" : "Mot de passe (6 caractères min.)";
+    $a("aGo").textContent = up ? "Créer mon compte" : rs ? "Changer mon mot de passe" : "Se connecter";
+    $a("aSwitch").textContent = up || rs ? "J'ai déjà un compte : me connecter" : "Pas encore de compte ? Créer un compte";
+    $a("aPass").autocomplete = up || rs ? "new-password" : "current-password";
     msg("");
   }
   function msg(t, ok) { $a("aMsg").className = ok ? "ok" : "err"; $a("aMsg").textContent = t; }
   $a("aSwitch").onclick = () => setMode(mode === "login" ? "signup" : "login");
+  let resetEmail = "";
   $a("aDemo").onclick = () => { box.hidden = true; try { localStorage.setItem("se-offline-mode", "1"); } catch (e) {} };
+  // Mot de passe oublié : un code arrive par e-mail, on le saisit dans l'app avec le nouveau mot de passe.
+  // Sans e-mail (ou s'il n'arrive pas), l'admin donne un mot de passe provisoire depuis l'onglet Équipe.
   $a("aReset").onclick = async () => {
     const email = $a("aEmail").value.trim(); if (!email) return msg("Écris ton e-mail, puis appuie de nouveau sur « Mot de passe oublié ».");
-    const { error } = await sb.auth.resetPasswordForEmail(email); msg(error ? frErr(error) : "E-mail de réinitialisation envoyé.", !error);
+    $a("aReset").disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email);
+    $a("aReset").disabled = false;
+    if (error) return msg(/authori|not allowed|rate|limit/i.test(error.message || "") ? "L'e-mail n'a pas pu partir pour l'instant. Demande à ton admin un mot de passe provisoire : il le donne depuis l'onglet Équipe." : frErr(error));
+    resetEmail = email; setMode("reset"); $a("aPass").value = ""; msg("Code envoyé à " + email + ". Regarde aussi dans les spams.", true); $a("aCode").focus();
   };
   $a("aGo").onclick = async () => {
     const email = $a("aEmail").value.trim(), password = $a("aPass").value;
+    if (mode === "reset") {
+      const code = $a("aCode").value.replace(/\s/g, "");
+      if (!code) return msg("Écris le code reçu par e-mail.");
+      if (password.length < 8) return msg("Choisis un mot de passe d'au moins 8 caractères.");
+      if (password !== $a("aPass2").value) return msg("Les deux mots de passe ne sont pas identiques.");
+      $a("aGo").disabled = true;
+      try {
+        const { data, error } = await sb.auth.verifyOtp({ email: email || resetEmail, token: code, type: "recovery" });
+        if (error) return msg(/expired|invalid/i.test(error.message || "") ? "Code incorrect ou expiré. Redemande un code." : frErr(error));
+        const { error: e2 } = await sb.auth.updateUser({ password });
+        if (e2) return msg(frErr(e2));
+        $a("aCode").value = $a("aPass2").value = ""; setMode("login"); toast("Mot de passe changé");
+        await afterLogin(data.user);
+      } finally { $a("aGo").disabled = false; }
+      return;
+    }
     if (!email || password.length < 6) return msg("Saisis ton e-mail et un mot de passe d'au moins 6 caractères.");
     $a("aGo").disabled = true;
     try {
@@ -79,6 +108,8 @@
     if (m.includes("invalid login")) return "E-mail ou mot de passe incorrect.";
     if (m.includes("not confirmed")) return "Confirme d'abord ton e-mail (lien reçu par e-mail).";
     if (m.includes("already registered")) return "Un compte existe déjà avec cet e-mail : connecte-toi.";
+    if (m.includes("should be different") || m.includes("same")) return "Choisis un mot de passe différent de l'ancien.";
+    if (m.includes("weak") || m.includes("at least")) return "Mot de passe trop faible : au moins 8 caractères.";
     if (m.includes("fetch") || m.includes("network")) return "Pas de connexion internet. Réessaie dès que tu as du réseau.";
     return "Erreur : " + (e.message || e);
   }
@@ -140,9 +171,32 @@
     const el = document.getElementById("acct"); if (!el) return;
     if (!me) { el.textContent = "Hors ligne · données sur ce téléphone"; return; }
     const n = S.queue.length;
-    el.innerHTML = `${esc(profile ? profile.nom : me.email)}${profile && profile.role === "admin" ? " · admin" : profile && profile.role === "superviseur" ? " · superviseur" : ""} · <span class="sync">${n ? n + " en attente d'envoi" : "synchronisé"}</span> · <a href="#" id="logout" style="color:var(--accent)">Déconnexion</a>`;
+    el.innerHTML = `${esc(profile ? profile.nom : me.email)}${profile && profile.role === "admin" ? " · admin" : profile && profile.role === "superviseur" ? " · superviseur" : ""} · <span class="sync">${n ? n + " en attente d'envoi" : "synchronisé"}</span> · <a href="#" id="chpw" style="color:var(--accent)">Mot de passe</a> · <a href="#" id="logout" style="color:var(--accent)">Déconnexion</a>`;
+    document.getElementById("chpw").onclick = e => { e.preventDefault(); openPw(); };
     document.getElementById("logout").onclick = async e => { e.preventDefault(); await sb.auth.signOut(); me = null; profile = null; window.cloudBoardCache = {}; applyRole(); renderAll(); setMode("login"); box.hidden = false; showAccount(); };
   }
+
+  // ---------- Changer mon mot de passe (connecté) ----------
+  const pw = document.createElement("div");
+  pw.className = "modal"; pw.hidden = true; pw.setAttribute("role", "dialog"); pw.setAttribute("aria-modal", "true"); pw.setAttribute("aria-labelledby", "pwT");
+  pw.innerHTML = `<div class="mbox"><b id="pwT">Changer mon mot de passe</b>
+    <input id="pw1" type="password" placeholder="Nouveau mot de passe (8 caractères min.)" autocomplete="new-password">
+    <input id="pw2" type="password" placeholder="Répète le nouveau mot de passe" autocomplete="new-password">
+    <p id="pwMsg"></p><div class="row"><button class="btn ghost" id="pwNo">Annuler</button><button class="btn primary" id="pwOk">Enregistrer</button></div></div>`;
+  document.body.appendChild(pw);
+  function openPw() { $a("pw1").value = $a("pw2").value = ""; $a("pwMsg").textContent = ""; pw.hidden = false; $a("pw1").focus(); }
+  $a("pwNo").onclick = () => { pw.hidden = true; };
+  pw.onclick = e => { if (e.target === pw) pw.hidden = true; };
+  $a("pwOk").onclick = async () => {
+    const a = $a("pw1").value, b = $a("pw2").value, out = t => { $a("pwMsg").textContent = t; };
+    if (a.length < 8) return out("Au moins 8 caractères.");
+    if (a !== b) return out("Les deux mots de passe ne sont pas identiques.");
+    $a("pwOk").disabled = true;
+    const { error } = await sb.auth.updateUser({ password: a });
+    $a("pwOk").disabled = false;
+    if (error) return out(frErr(error));
+    pw.hidden = true; toast("Mot de passe changé");
+  };
 
   // ---------- File d'attente et envoi ----------
   const saleRow = x => ({
@@ -311,6 +365,15 @@
     const { error } = await sb.from("points_de_vente").insert({ nom });
     if (error) { console.warn("Point de vente", error); return false; }
     await loadPdvs(); document.getElementById("pdv").value = S.pdv; renderAll(); return true;
+  };
+  // Admin : mot de passe provisoire pour un expert qui a oublié le sien
+  window.teamResetPw = async id => {
+    if (!me || !profile || profile.role !== "admin") return null;
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789", r = new Uint32Array(10); crypto.getRandomValues(r);
+    const pass = Array.from(r, n => abc[n % abc.length]).join("");
+    const { data, error } = await sb.rpc("reinit_mot_de_passe", { cible: id, nouveau: pass });
+    if (error || !data) { console.warn("Mot de passe", error); return null; }
+    return pass;
   };
   window.teamUpdate = async (id, patch) => {
     if (!me) return false;

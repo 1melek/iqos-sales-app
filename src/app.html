@@ -145,7 +145,7 @@ nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:re
 .btn.danger{background:#b3261e;color:#fff}
 .modal{position:fixed;inset:0;z-index:60;background:rgb(0 0 0 / .45);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .modal .mbox{background:var(--surface);border-radius:16px;padding:18px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px rgb(0 0 0 / .3)}
-.modal .mbox b{font-family:var(--f-display);font-size:18px}.modal .mbox p{margin:0;color:var(--muted);font-size:14px}
+.modal .mbox b{font-family:var(--f-display);font-size:18px}.modal .mbox p{margin:0;color:var(--muted);font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
 @media (min-width:600px){.modal{align-items:center}}
 .editbar{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:14px}.editbar span{flex:1}
 .editbar button{border:0;background:var(--surface);color:var(--accent);font:inherit;font-weight:600;border-radius:9px;padding:7px 12px;cursor:pointer}
@@ -644,7 +644,8 @@ function saveEdit(){
   if(scan&&!scan.known){S.codes=S.codes||{};S.codes[scan.key]={model:form.model,color:form.color};if(scan.key.startsWith("GTIN:"))cloud("code",scan.key.slice(5),form.model,form.color,scan.ref)}
   endEdit();openSale=x.id;save();renderAll();go("jour");toast(`Vente modifiée · ${M(x.model).name} ${COLORS[x.color].name}`)}
 // ---- Fenêtre de confirmation ----
-function ask(title,text,ok){return new Promise(res=>{const m=$("modal"),prev=document.activeElement;$("mTitle").textContent=title;$("mText").textContent=text;$("mYes").textContent=ok||"Supprimer";m.hidden=false;$("mNo").focus();
+function ask(title,text,ok,info){return new Promise(res=>{const m=$("modal"),prev=document.activeElement;$("mTitle").textContent=title;$("mText").textContent=text;$("mYes").textContent=ok||"Supprimer";
+  $("mNo").hidden=!!info;$("mYes").className="btn "+(info?"primary":"danger");m.hidden=false;(info?$("mYes"):$("mNo")).focus();
   const done=v=>{m.hidden=true;m.onclick=null;document.removeEventListener("keydown",kd);if(prev&&prev.focus)prev.focus();res(v)},kd=e=>{if(e.key==="Escape")done(false)};
   document.addEventListener("keydown",kd);m.onclick=e=>{if(e.target===m||e.target.id==="mNo")done(false);else if(e.target.id==="mYes")done(true)}})}
 const saleLabel=x=>`${M(x.model)?M(x.model).name:x.model} ${COLORS[x.color]?COLORS[x.color].name:""} · ${new Date(x.ts).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`;
@@ -1213,7 +1214,8 @@ function renderTeam(){
       T.users.map(u=>`<div class="r"><b>${esc(u.nom)}${u.pdv?` · <span class="ref">${esc(u.pdv)}</span>`:""}</b>
         <select data-role="${u.id}" aria-label="Rôle de ${esc(u.nom)}">${Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${u.role===k?" selected":""}>${l}</option>`).join("")}</select>
         <select data-sup="${u.id}" aria-label="Superviseur de ${esc(u.nom)}"${u.role==="superviseur"?" disabled":""}><option value="">Sans superviseur</option>${sups.filter(s=>s.id!==u.id).map(s=>`<option value="${s.id}"${u.sup===s.id?" selected":""}>${esc(s.nom)}</option>`).join("")}</select>
-        <label class="check"><input type="checkbox" data-board="${u.id}"${u.inBoard?" checked":""}> Apparaît dans le classement</label></div>`).join("")+`</div>`;
+        <label class="check"><input type="checkbox" data-board="${u.id}"${u.inBoard?" checked":""}> Apparaît dans le classement</label>
+        ${u.id!==T.me?`<button class="btn ghost" data-pw="${u.id}" style="grid-column:1/3;padding:9px 12px;font-size:14px">Mot de passe oublié : en donner un provisoire</button>`:""}</div>`).join("")+`</div>`;
   }
   box.innerHTML=html;
 }
@@ -1223,6 +1225,12 @@ $("teamBody").onclick=async e=>{
   if(e.target.id==="addPdv"){const n=$("newPdv").value.trim().replace(/\s+/g," ");if(!n){toast("Écris le nom du point de vente");return}
     if(PDVS.some(p=>p.toLowerCase()===n.toLowerCase())){toast("Ce point de vente existe déjà");return}
     e.target.disabled=true;const ok=await (window.teamAddPdv?window.teamAddPdv(n):Promise.resolve(false));toast(ok?`« ${n} » ajouté`:"Ajout refusé");renderTeam();return}
+  const pwb=e.target.closest("[data-pw]");
+  if(pwb){const T=window.TEAM,u=T&&T.users.find(u=>u.id===pwb.dataset.pw);if(!u||!window.teamResetPw)return;
+    if(!await ask(`Nouveau mot de passe pour ${u.nom} ?`,`Son ancien mot de passe ne marchera plus. L'app crée un mot de passe provisoire que tu lui donnes (par téléphone ou en personne) ; il pourra le changer ensuite dans l'app (lien « Mot de passe » en haut).`,"Créer le mot de passe",false))return;
+    pwb.disabled=true;const np=await window.teamResetPw(u.id);pwb.disabled=false;
+    if(!np){toast("Réinitialisation refusée");return}
+    await ask(`Mot de passe provisoire de ${u.nom}`,`${np}\n\nNote-le maintenant : il ne sera plus affiché. ${u.nom} se connecte avec son e-mail et ce mot de passe, puis le change.`,"J'ai noté",true);return}
   const t=e.target.closest("[data-x]");if(t){teamOpen=teamOpen===t.dataset.x?null:t.dataset.x;renderTeam();return}
   const b=e.target.closest("[data-tdel]");if(!b)return;
   const T=window.TEAM,x=T&&T.sales.find(y=>y.id===b.dataset.tdel),u=x&&T.users.find(u=>u.id===x.uid);
@@ -1249,6 +1257,7 @@ function demoTeam(){
     stock[u.id]=[{pdv:u.pdv,at:now-Math.floor(rnd()*50)*60000,st,qo:i===1?3:0}];gt[u.id]=Math.floor(rnd()*9)});
   return{me,role:"admin",users,sales,stock,gt,at:now,live:false,demo:true}}
 addEventListener("load",()=>{if(window.sbClient)return;window.TEAM=demoTeam();
+  window.teamResetPw=id=>Promise.resolve("exemple"+Math.random().toString(36).slice(2,6));
   window.teamDelete=id=>{window.TEAM.sales=window.TEAM.sales.filter(x=>x.id!==id);return Promise.resolve(true)};
   window.teamUpdate=(id,p)=>{const u=window.TEAM.users.find(u=>u.id===id);if(!u)return Promise.resolve(false);
     if("role"in p)u.role=p.role;if("superviseur_id"in p)u.sup=p.superviseur_id;if("dans_classement"in p)u.inBoard=p.dans_classement;return Promise.resolve(true)};
