@@ -61,13 +61,28 @@
   $a("aDemo").onclick = () => { box.hidden = true; try { localStorage.setItem("se-offline-mode", "1"); } catch (e) {} };
   // Mot de passe oublié : un code arrive par e-mail, on le saisit dans l'app avec le nouveau mot de passe.
   // Sans e-mail (ou s'il n'arrive pas), l'admin donne un mot de passe provisoire depuis l'onglet Équipe.
-  $a("aReset").onclick = async () => {
-    const email = $a("aEmail").value.trim(); if (!email) return msg("Écris ton e-mail, puis appuie de nouveau sur « Mot de passe oublié ».");
-    $a("aReset").disabled = true;
+  const fp = document.createElement("div");
+  fp.className = "modal"; fp.hidden = true; fp.style.zIndex = 70; fp.setAttribute("role", "dialog"); fp.setAttribute("aria-modal", "true"); fp.setAttribute("aria-labelledby", "fpT");
+  fp.innerHTML = `<div class="mbox"><b id="fpT">Mot de passe oublié</b>
+    <p>Écris l'e-mail de ton compte : tu vas recevoir un code pour choisir un nouveau mot de passe.</p>
+    <input id="fpEmail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email">
+    <p id="fpMsg" style="color:var(--warn)"></p>
+    <div class="row"><button class="btn ghost" id="fpNo">Annuler</button><button class="btn primary" id="fpGo">Envoyer le code</button></div></div>`;
+  document.body.appendChild(fp);
+  const fpClose = () => { fp.hidden = true; };
+  $a("aReset").onclick = () => { $a("fpEmail").value = $a("aEmail").value.trim(); $a("fpMsg").textContent = ""; fp.hidden = false; $a("fpEmail").focus(); };
+  $a("fpNo").onclick = fpClose;
+  fp.onclick = e => { if (e.target === fp) fpClose(); };
+  fp.addEventListener("keydown", e => { if (e.key === "Escape") fpClose(); if (e.key === "Enter") $a("fpGo").click(); });
+  $a("fpGo").onclick = async () => {
+    const email = $a("fpEmail").value.trim(), out = t => { $a("fpMsg").textContent = t; };
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return out("Écris une adresse e-mail valide.");
+    $a("fpGo").disabled = true; $a("fpGo").textContent = "Envoi…";
     const { error } = await sb.auth.resetPasswordForEmail(email);
-    $a("aReset").disabled = false;
-    if (error) return msg(/authori|not allowed|rate|limit/i.test(error.message || "") ? "L'e-mail n'a pas pu partir pour l'instant. Demande à ton admin un mot de passe provisoire : il le donne depuis l'onglet Équipe." : frErr(error));
-    resetEmail = email; setMode("reset"); $a("aPass").value = ""; msg("Code envoyé à " + email + ". Regarde aussi dans les spams.", true); $a("aCode").focus();
+    $a("fpGo").disabled = false; $a("fpGo").textContent = "Envoyer le code";
+    if (error) return out(/authori|not allowed|rate|limit/i.test(error.message || "") ? "L'e-mail n'a pas pu partir pour l'instant. Réessaie dans quelques minutes, ou demande à ton admin un mot de passe provisoire." : frErr(error));
+    fpClose(); resetEmail = email; $a("aEmail").value = email; setMode("reset"); $a("aPass").value = "";
+    msg("Code envoyé à " + email + ". Regarde aussi dans les spams.", true); $a("aCode").focus();
   };
   $a("aGo").onclick = async () => {
     const email = $a("aEmail").value.trim(), password = $a("aPass").value;
