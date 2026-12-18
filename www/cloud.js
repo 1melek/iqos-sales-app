@@ -295,6 +295,12 @@
     if (S.sales.length !== before) { save(); renderAll(); }
     await loadTeam(); return true;
   };
+  window.teamAddPdv = async nom => {
+    if (!me || !profile || profile.role !== "admin") return false;
+    const { error } = await sb.from("points_de_vente").insert({ nom });
+    if (error) { console.warn("Point de vente", error); return false; }
+    await loadPdvs(); document.getElementById("pdv").value = S.pdv; renderAll(); return true;
+  };
   window.teamUpdate = async (id, patch) => {
     if (!me) return false;
     const { data, error } = await sb.from("profiles").update(patch).eq("id", id).select("id");

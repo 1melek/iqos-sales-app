@@ -657,13 +657,15 @@ $("goalPlus").onclick=()=>{S.goal++;save();renderDay()};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 // ---- Stock ----
+// Stock de départ d'un point de vente (0 pour un point de vente ajouté plus tard : corrige l'inventaire)
+function baseOf(pdv){const b=(S.base&&S.base[pdv])||{},o={};for(const m of MODELS){o[m.id]={};for(const c of m.colors)o[m.id][c]=(b[m.id]&&b[m.id][c])||0}return o}
 function stockOf(pdv){
-  const st=JSON.parse(JSON.stringify(S.base[pdv]));
-  for(const a of S.arrivals.filter(a=>a.pdv===pdv))for(const it of a.items)st[it.model][it.color]+=it.qty;
-  for(const x of S.sales.filter(x=>x.pdv===pdv))st[x.model][x.color]--;
-  for(const o of S.qo.filter(o=>o.pdv===pdv))for(const it of o.items)st[it.model][it.color]-=it.qty;
-  for(const t of S.qoRet.filter(t=>t.pdv===pdv))st[t.model][t.color]+=t.qty;
-  const adj=S.adjust[pdv]||{}; for(const k in adj){const[m,c]=k.split(".");st[m][c]+=adj[k]}
+  const st=baseOf(pdv),add=(m,c,n)=>{if(st[m]&&c in st[m])st[m][c]+=n};
+  for(const a of S.arrivals.filter(a=>a.pdv===pdv))for(const it of a.items)add(it.model,it.color,it.qty);
+  for(const x of S.sales.filter(x=>x.pdv===pdv))add(x.model,x.color,-1);
+  for(const o of S.qo.filter(o=>o.pdv===pdv))for(const it of o.items)add(it.model,it.color,-it.qty);
+  for(const t of S.qoRet.filter(t=>t.pdv===pdv))add(t.model,t.color,t.qty);
+  const adj=S.adjust[pdv]||{}; for(const k in adj){const[m,c]=k.split(".");add(m,c,adj[k])}
   return st;
 }
 function renderStock(){
@@ -1157,6 +1159,8 @@ function renderTeam(){
   }
   if(T.role==="admin"){
     const sups=T.users.filter(u=>u.role==="superviseur"||u.role==="admin");
+    html+=`<span class="label">Points de vente (admin)</span><p class="hint">${PDVS.length} point${PDVS.length>1?"s":""} de vente : ${PDVS.map(esc).join(", ")}.</p>
+      <div class="row"><input id="newPdv" placeholder="Nom du nouveau point de vente" autocomplete="off" aria-label="Nom du nouveau point de vente"><button class="btn ghost" id="addPdv" style="flex:none">Ajouter</button></div>`;
     html+=`<span class="label">Rôles et superviseurs (admin)</span><p class="hint">Choisis qui est superviseur, puis rattache chaque expert à son superviseur. Un superviseur voit en direct les ventes et le stock de ses experts, sans les fiches clients.</p><div class="roles">`+
       T.users.map(u=>`<div class="r"><b>${esc(u.nom)}${u.pdv?` · <span class="ref">${esc(u.pdv)}</span>`:""}</b>
         <select data-role="${u.id}" aria-label="Rôle de ${esc(u.nom)}">${Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${u.role===k?" selected":""}>${l}</option>`).join("")}</select>
@@ -1168,6 +1172,9 @@ function renderTeam(){
 window.renderTeam=renderTeam;
 $("teamPer").onclick=e=>{const b=e.target.closest("button");if(b){teamPer=b.dataset.v;renderTeam()}};
 $("teamBody").onclick=async e=>{
+  if(e.target.id==="addPdv"){const n=$("newPdv").value.trim().replace(/\s+/g," ");if(!n){toast("Écris le nom du point de vente");return}
+    if(PDVS.some(p=>p.toLowerCase()===n.toLowerCase())){toast("Ce point de vente existe déjà");return}
+    e.target.disabled=true;const ok=await (window.teamAddPdv?window.teamAddPdv(n):Promise.resolve(false));toast(ok?`« ${n} » ajouté`:"Ajout refusé");renderTeam();return}
   const t=e.target.closest("[data-x]");if(t){teamOpen=teamOpen===t.dataset.x?null:t.dataset.x;renderTeam();return}
   const b=e.target.closest("[data-tdel]");if(!b||!armed(b))return;
   b.disabled=true;const ok=await (window.teamDelete?window.teamDelete(b.dataset.tdel):Promise.resolve(false));
@@ -1195,6 +1202,7 @@ addEventListener("load",()=>{if(window.sbClient)return;window.TEAM=demoTeam();
   window.teamDelete=id=>{window.TEAM.sales=window.TEAM.sales.filter(x=>x.id!==id);return Promise.resolve(true)};
   window.teamUpdate=(id,p)=>{const u=window.TEAM.users.find(u=>u.id===id);if(!u)return Promise.resolve(false);
     if("role"in p)u.role=p.role;if("superviseur_id"in p)u.sup=p.superviseur_id;if("dans_classement"in p)u.inBoard=p.dans_classement;return Promise.resolve(true)};
+  window.teamAddPdv=n=>{PDVS.push(n);$("pdv").innerHTML=PDVS.map(p=>`<option>${esc(p)}</option>`).join("");$("pdv").value=S.pdv;return Promise.resolve(true)};
   showTeamTab(true);if(location.hash==="#equipe")go("equipe")});
 window.schedReady=true;renderSched();renderDue();setInterval(()=>{renderDue();if(!document.querySelector('[data-view="rapport"]').hidden)renderSched()},30000);
 const h=location.hash.slice(1); go(document.querySelector(`[data-view="${h}"]`)?h:"vendre");
