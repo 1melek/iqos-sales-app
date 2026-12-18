@@ -128,7 +128,7 @@
     const createdLocal = {}; for (const x of S.sales) if (x.created) createdLocal[x.id] = x.created;
     S.sales = rows.map(r => ({
       id: r.id, pdv: pdvById[r.pdv_id] || "?", model: r.model_id, color: r.color_id, cat: r.categorie, ut: r.user_type,
-      vouchers: r.bons_referral, parrain: r.parrain || "", phone: r.customers && r.customers.telephone || "", email: r.customers && r.customers.email || "", serial: r.code_unique || "", ts: Date.parse(r.vendu_le), created: createdLocal[r.id] || Date.parse(r.cree_le), imported: r.importe,
+      vouchers: r.bons_referral, parrain: r.parrain || "", phone: r.customers && r.customers.telephone || "", email: r.customers && r.customers.email || "", serial: r.code_unique || "", customer_id: r.customer_id || null, prenom: r.customers ? r.customers.prenom || "" : "", nom: r.customers ? r.customers.nom || "" : "", ts: Date.parse(r.vendu_le), created: createdLocal[r.id] || Date.parse(r.cree_le), imported: r.importe,
       client: r.customers ? [r.customers.prenom, r.customers.nom].filter(Boolean).join(" ") || "Client sans fiche" : (r.importe ? "Import" : "Client sans fiche")
     })).concat(local);
     const { data: gts } = await sb.from("get_try_logs").select("pdv_id,jour,nombre").eq("user_id", me.id);
@@ -158,6 +158,12 @@
       const custs = q.sales.filter(x => x._cust).map(x => { x.customer_id = x._cust.id; return x._cust; });
       for (let i = 0; i < custs.length; i += 500) { const { error } = await sb.from("customers").upsert(custs.slice(i, i + 500)); if (error) throw error; }
       for (let i = 0; i < q.sales.length; i += 500) { const { error } = await sb.from("sales").upsert(q.sales.slice(i, i + 500).map(saleRow)); if (error) throw error; }
+    } else if (q.op === "edit") {
+      if (q.cust) { const { error } = await sb.from("customers").upsert(q.cust); if (error) throw error; }
+      const row = saleRow(q.sale); delete row.id; delete row.importe;
+      const { data, error } = await sb.from("sales").update(row).eq("id", q.sale.id).select("id");
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("modification refusée");
     } else if (q.op === "del") {
       const { error } = await sb.from("sales").delete().eq("id", q.id); if (error) throw error;
     } else if (q.op === "gt") {
@@ -186,7 +192,12 @@
   window.cloudHook = (op, ...a) => {
     if (op === "sale") S.queue.push({ op, sale: a[0], cust: a[1] });
     else if (op === "sales") { if (a[0].length) S.queue.push({ op, sales: a[0] }); }
-    else if (op === "del") { const i = S.queue.findIndex(q => q.op === "sale" && q.sale.id === a[0]); if (i >= 0) S.queue.splice(i, 1); else S.queue.push({ op, id: a[0] }); }
+    else if (op === "edit") {
+      const p = S.queue.find(q => q.op === "sale" && q.sale.id === a[0].id);
+      if (p) { p.sale = a[0]; p.cust = a[1]; }
+      else { S.queue = S.queue.filter(q => !(q.op === "edit" && q.sale.id === a[0].id)); S.queue.push({ op, sale: a[0], cust: a[1] }); }
+    }
+    else if (op === "del") { S.queue = S.queue.filter(q => !(q.op === "edit" && q.sale.id === a[0])); const i = S.queue.findIndex(q => q.op === "sale" && q.sale.id === a[0]); if (i >= 0) S.queue.splice(i, 1); else S.queue.push({ op, id: a[0] }); }
     else if (op === "gt") { S.queue = S.queue.filter(q => !(q.op === "gt" && q.pdv === a[0] && q.jour === a[1])); S.queue.push({ op, pdv: a[0], jour: a[1], nombre: a[2] }); }
     else if (op === "code") S.queue.push({ op, gtin: a[0], model: a[1], color: a[2], ref: a[3] });
     save(); setTimeout(flush, 50);
