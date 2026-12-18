@@ -141,7 +141,28 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:13px;color:var(--fg);b
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:20}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--ntabs,5),1fr)}
+.del.arm{color:var(--warn)}.del.arm small{font-weight:700}
+.teamhead{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--good-soft)}
+.xcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.xcard>button.xtop{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px;cursor:pointer}
+.xcard>button.xtop:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.xtop b{font-size:15px}.xtop .sub{grid-column:1;font-size:12px;color:var(--muted)}
+.xtop .big{grid-row:1/3;grid-column:2;text-align:right;font-family:var(--f-display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;align-self:center}
+.xtop .big small{display:block;font-family:var(--f-body);font-weight:500;font-size:11px;color:var(--muted)}
+.xtop .track{grid-column:1/3;height:6px;background:var(--code-bg);border-radius:99px;overflow:hidden}.xtop .fill{height:100%;background:var(--accent);border-radius:99px}.xtop .fill.hit{background:var(--good)}
+.xbody{border-top:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px}
+.xst{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.xst .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.xst .mrow b{min-width:96px;font-size:13px}
+.cnt{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;font-weight:600;background:var(--code-bg);border-radius:99px;padding:2px 8px 2px 4px}
+.cnt i{width:12px;height:12px;border-radius:50%;border:1px solid var(--line)}.cnt.zero{background:var(--warn-soft);color:var(--warn)}
+.xsales{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;font-size:13px}
+.xsales li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.xsales li:first-child{border-top:0}
+.xsales .dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid var(--line)}.xsales .t{flex:1;min-width:0}
+.roles{display:flex;flex-direction:column;gap:8px}
+.roles .r{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+.roles .r b{grid-column:1/3;font-size:14px}.roles select{padding:8px 10px;font-size:14px}.roles .check{grid-column:1/3}
 nav.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;padding:10px 4px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current="page"]{color:var(--accent)}
@@ -280,6 +301,13 @@ h2{font-family:var(--f-display);font-size:20px;margin:0;text-wrap:balance}
       </div>
     </section>
 
+    <!-- ÉQUIPE (superviseurs et admin) -->
+    <section data-view="equipe" hidden>
+      <div class="seg" id="teamPer"><button data-v="today" aria-pressed="true">Aujourd'hui</button><button data-v="month" aria-pressed="false">Ce mois</button></div>
+      <div class="teamhead" id="teamLive" aria-live="polite"></div>
+      <div id="teamBody" class="group"></div>
+    </section>
+
     <!-- STOCK & ARRIVAGES -->
     <section data-view="stock" hidden>
       <div class="seg" id="stockKind" style="font-size:14px"><button data-v="inv" aria-pressed="true">Inventaire</button><button data-v="arr" aria-pressed="false">Arrivage</button><button data-v="cmd" aria-pressed="false">Commande</button><button data-v="qo" aria-pressed="false">QO</button></div>
@@ -322,6 +350,7 @@ h2{font-family:var(--f-display);font-size:20px;margin:0;text-wrap:balance}
   <button data-tab="rapport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Rapports</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Stats</button>
   <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
+  <button data-tab="equipe" id="tabTeam" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8"/></svg>Équipe</button>
 </div></nav>
 <div class="toast" id="toast" hidden></div>
 
@@ -360,7 +389,7 @@ if(!S.groups){S.groups=[{id:"g1",name:"Indirect retail group",link:""},{id:"g2",
 S.qo=S.qo||[];S.qoRet=S.qoRet||[];S.qoSales=S.qoSales||[];
 if(!S.groups.some(g=>g.id==="gqo"))S.groups.push({id:"gqo",name:"Quick ordering",link:""});
 if(!S.groupFor.qo)S.groupFor.qo="gqo";
-const save=()=>{try{localStorage.setItem("se-demo-v2",JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem("se-demo-v2",JSON.stringify(S))}catch(e){};if(window.onSaved)window.onSaved()};
 
 let form={model:"one",color:"dviolet",cat:"full",ut:"las",vouchers:1}, repKind="ventes", lastArrival=null, lastCmd=null;
 const $=id=>document.getElementById(id);
@@ -569,13 +598,21 @@ function renderDay(){
   renderSaleList();
 }
 // Une vente ne peut être supprimée que pendant 3 minutes après sa saisie
+// L'admin peut supprimer à tout moment, après une confirmation (deuxième appui).
 const DEL_MS=3*60000, delLeft=x=>x.created?DEL_MS-(Date.now()-x.created):0, mmss=ms=>{const t=Math.ceil(ms/1000);return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+const isAdmin=()=>!!window.canDelAll, canDel=x=>isAdmin()||delLeft(x)>0;
+// Deuxième appui pour confirmer (évite les suppressions par erreur) ; renvoie true quand c'est confirmé
+function armed(b){if(b.dataset.arm&&Date.now()-b.dataset.arm<4000)return true;b.dataset.arm=Date.now();b.classList.add("arm");b.querySelector("small").textContent="Confirmer";
+  setTimeout(()=>{if(b.isConnected){b.classList.remove("arm");delete b.dataset.arm;b.querySelector("small").textContent=b.dataset.lbl||""}},4000);return false}
+const delBtn=x=>{const l=delLeft(x);if(l<=0&&!isAdmin())return"";const lbl=l>0?mmss(l):"admin";
+  return `<button class="del" data-id="${x.id}" data-lbl="${lbl}" aria-label="Supprimer cette vente${l>0?" (possible encore "+mmss(l)+")":""}" title="${l>0?"Suppression possible pendant 3 minutes":"Suppression admin"}">×<small>${lbl}</small></button>`};
 $("saleList").onclick=e=>{const b=e.target.closest(".del");if(!b){const li=e.target.closest("li.sale");if(li){openSale=openSale===li.dataset.id?null:li.dataset.id;renderSaleList()}return}
   const x=S.sales.concat(S.qoSales).find(x=>x.id===b.dataset.id);if(!x)return;
-  if(delLeft(x)<=0){toast("Suppression impossible : le délai de 3 minutes est passé");renderSaleList();return}
+  if(!canDel(x)){toast("Suppression impossible : le délai de 3 minutes est passé");renderSaleList();return}
+  if(delLeft(x)<=0&&!armed(b))return;
   if(x.qo)S.qoSales=S.qoSales.filter(y=>y.id!==x.id);else{S.sales=S.sales.filter(y=>y.id!==x.id);cloud("del",x.id)}save();renderAll();toast("Vente supprimée")};
 setInterval(()=>{const bs=document.querySelectorAll("#saleList .del[data-id]");if(!bs.length)return;let gone=false;
-  for(const b of bs){const x=S.sales.concat(S.qoSales).find(x=>x.id===b.dataset.id),l=x?delLeft(x):0;if(l<=0)gone=true;else b.querySelector("small").textContent=mmss(l)}
+  for(const b of bs){if(b.dataset.lbl==="admin")continue;const x=S.sales.concat(S.qoSales).find(x=>x.id===b.dataset.id),l=x?delLeft(x):0;if(l<=0)gone=true;else if(!b.dataset.arm){b.dataset.lbl=mmss(l);b.querySelector("small").textContent=mmss(l)}}
   if(gone)renderSaleList()},1000);
 // ---- Liste et recherche des ventes ----
 let listScope="today",listLimit=50,openSale=null;
@@ -603,7 +640,7 @@ function renderSaleList(){
     html+=`<li class="sale" data-id="${x.id}" aria-expanded="${open}"><span class="dot" style="background:${COLORS[x.color].hex}"></span>
     <span class="meta"><b>${M(x.model).name} · ${COLORS[x.color].name}</b><span>${new Date(x.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} · ${hl(x.client,q)}${x.example?" (exemple)":""}${x.qo?" · QO "+esc(x.qo)+" @ "+esc(x.qoPos):""}${x.serial?" · "+hl(fmtSerial(x.serial),q):""}</span></span>
     <span class="chip ${x.cat!=="full"?"mgm":""}">${x.qo?"QO · ":""}${x.cat==="mgm"?"MGM":x.cat==="ref"?"REF ×"+x.vouchers:"FULL"} · ${x.ut.toUpperCase()}</span>
-    ${delLeft(x)>0?`<button class="del" data-id="${x.id}" aria-label="Supprimer cette vente (possible encore ${mmss(delLeft(x))})" title="Suppression possible pendant 3 minutes">×<small>${mmss(delLeft(x))}</small></button>`:""}
+    ${delBtn(x)}
     ${open?`<dl class="det"><dt>Client</dt><dd>${esc(x.client||"—")}</dd><dt>Téléphone</dt><dd>${esc(x.phone?x.phone.replace(/^(\d{2})(\d{3})(\d{3})$/,"$1 $2 $3"):"—")}</dd>
       <dt>E-mail</dt><dd>${esc(x.email||"—")}</dd><dt>N° de série</dt><dd>${esc(x.serial?fmtSerial(x.serial):"—")}</dd>
       <dt>Vente</dt><dd>${x.cat==="mgm"?"MGM (−10 %)"+(x.parrain?", parrain "+esc(x.parrain):""):x.cat==="ref"?`Referral, ${x.vouchers} bon${x.vouchers>1?"s":""} (${x.vouchers*30} DT)`:"Full price"} · ${x.ut.toUpperCase()}</dd>
@@ -651,6 +688,12 @@ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function qoTotals(who){const f=x=>x.pdv===S.pdv&&(!who||(x.who||x.qo)===who);
   const out=S.qo.filter(f).reduce((a,o)=>a+o.items.reduce((s,i)=>s+i.qty,0),0),sold=S.qoSales.filter(f).length,ret=S.qoRet.filter(f).reduce((a,t)=>a+t.qty,0);
   return {out,sold,ret,left:out-sold-ret}}
+// Appareils encore chez les collègues (QO), par modèle et couleur, pour un point de vente
+function qoOutAt(pdv){const b={},k=x=>x.model+"."+x.color;
+  for(const o of S.qo.filter(o=>o.pdv===pdv))for(const it of o.items)b[it.model+"."+it.color]=(b[it.model+"."+it.color]||0)+it.qty;
+  for(const x of S.qoSales.filter(x=>x.pdv===pdv))b[k(x)]=(b[k(x)]||0)-1;
+  for(const t of S.qoRet.filter(t=>t.pdv===pdv))b[k(t)]=(b[k(t)]||0)-t.qty;
+  for(const i in b)if(b[i]<0)b[i]=0;return b}
 function renderQo(){
   if(!$("qoTables").childElementCount)$("qoTables").innerHTML=ARR_ORDER.map(id=>{const m=M(id);return `<table class="stock"><tr><th colspan="2">${m.name}</th></tr>${m.colors.map(c=>`<tr><td>${COLORS[c].name}</td><td class="q"><input type="number" inputmode="numeric" min="0" data-m="${id}" data-c="${c}" placeholder="0" aria-label="Sortie QO ${m.name} ${COLORS[c].name}"></td></tr>`).join("")}</table>`}).join("");
   const T=qoTotals();
@@ -799,7 +842,8 @@ $("copy").onclick=()=>{const t=$("report").textContent;
 // ---- Navigation ----
 function go(v){document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll("nav.tabs button").forEach(b=>b.dataset.tab===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  if(location.hash!=="#"+v)history.replaceState(null,"","#"+v); scrollTo(0,0)}
+  if(location.hash!=="#"+v)history.replaceState(null,"","#"+v); scrollTo(0,0);
+  if(v==="equipe"){renderTeam();if(window.teamRefresh)window.teamRefresh()}}
 document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.tab)};
 addEventListener("hashchange",()=>{const v=location.hash.slice(1);if(document.querySelector(`[data-view="${v}"]`))go(v)});
 $("pdv").innerHTML=PDVS.map(p=>`<option>${p}</option>`).join(""); $("pdv").value=S.pdv;
@@ -1069,6 +1113,89 @@ function renderAuto(){const box=$("autoBox"),c=S.sched[repKind];box.hidden=!c.on
 $("autoOn").onchange=()=>{S.sched[repKind].auto=$("autoOn").checked;save();asSync();renderAuto();asRefresh()};
 $("autoBtns").onclick=e=>{const b=e.target.closest("[data-as]");if(!b||!AS)return;if(b.dataset.as==="test")asRun(repKind);else AS.call(b.dataset.as).catch(()=>{})};
 if(AS){document.addEventListener("visibilitychange",()=>{if(!document.hidden)asPoll()});setInterval(asPoll,10000);setTimeout(asPoll,1500)}
+// ---- Équipe : un superviseur voit en direct les ventes et le stock actuel de ses experts ; l'admin voit tout le monde ----
+// Les données viennent de la base partagée (cloud.js remplit window.TEAM). Les fiches clients n'y sont pas.
+let teamPer="today",teamOpen=null;
+function showTeamTab(on){$("tabTeam").hidden=!on;document.querySelector("nav.tabs div").style.setProperty("--ntabs",on?6:5);
+  if(!on&&!document.querySelector('[data-view="equipe"]').hidden)go("vendre")}
+window.showTeamTab=showTeamTab;
+const ago=t=>{if(!t)return"jamais";const m=Math.round((Date.now()-t)/60000);return m<1?"à l'instant":m<60?`il y a ${m} min`:m<1440?`il y a ${Math.round(m/60)} h`:`le ${new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`};
+const ROLE_LABEL={sales_expert:"Sales expert",superviseur:"Superviseur",admin:"Admin"};
+const teamExperts=T=>T.role==="admin"?T.users.filter(u=>u.role!=="superviseur"):T.users.filter(u=>u.sup===T.me);
+function renderTeam(){
+  const T=window.TEAM,box=$("teamBody");if(!box)return;setPressed($("teamPer"),teamPer);
+  if(!T){$("teamLive").textContent="";box.innerHTML=`<p class="hint">Chargement de l'équipe…</p>`;return}
+  $("teamLive").innerHTML=(T.live?`<i class="live"></i> En direct · `:"")+`mis à jour ${ago(T.at)}`+(T.demo?" · données d'exemple":"");
+  const now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),m0=new Date(now.getFullYear(),now.getMonth(),1);
+  const from=teamPer==="today"?+d0:+m0,ex=teamExperts(T);
+  const per=u=>T.sales.filter(x=>x.uid===u.id&&x.ts>=from),mon=u=>T.sales.filter(x=>x.uid===u.id&&x.ts>=+m0&&x.ut==="las").length;
+  let html="";
+  if(!ex.length)html+=`<p class="hint">${T.role==="admin"?"Aucun expert inscrit pour l'instant.":"Aucun expert ne t'est encore rattaché. Demande à l'admin de t'attribuer tes experts."}</p>`;
+  else{
+    const all=ex.flatMap(per),las=all.filter(x=>x.ut==="las").length,gt=ex.reduce((a,u)=>a+(T.gt[u.id]||0),0);
+    const obj=ex.reduce((a,u)=>a+u.obj,0),mlas=ex.reduce((a,u)=>a+mon(u),0);
+    html+=`<div class="tiles">${(teamPer==="today"?[["Ventes",all.length],["LAS",las],["Get & Try",gt]]:[["Ventes",all.length],["LAS",las],["Objectif",Math.round(100*mlas/(obj||1))+" %"]]).map(([l,v])=>`<div class="tile"><span>${l}</span><b>${v}</b></div>`).join("")}</div>`;
+    html+=`<span class="label">${ex.length} expert${ex.length>1?"s":""} · touche un nom pour le détail</span>`;
+    for(const u of ex.slice().sort((a,b)=>mon(b)-mon(a)||per(b).length-per(a).length)){
+      const L=per(u).sort((a,b)=>b.ts-a.ts),ml=mon(u),open=teamOpen===u.id,stk=T.stock[u.id]||[],last=T.sales.filter(x=>x.uid===u.id).reduce((a,x)=>Math.max(a,x.ts),0);
+      const lasN=L.filter(x=>x.ut==="las").length,mgm=L.filter(x=>x.cat!=="full").length;
+      html+=`<div class="xcard"><button class="xtop" data-x="${u.id}" aria-expanded="${open}"><b>${esc(u.nom)}${u.id===T.me?" (toi)":""}</b>
+        <span class="big">${L.length}<small>vente${L.length>1?"s":""}</small></span>
+        <span class="sub">${esc(stk[0]?stk[0].pdv:u.pdv||"Point de vente ?")} · LAS ${lasN} · MGM/REF ${mgm}${teamPer==="today"?" · GT "+(T.gt[u.id]||0):""} · dernière vente ${ago(last)}</span>
+        <span class="track" title="LAS du mois ${ml}/${u.obj}"><span class="fill${ml>=u.obj?" hit":""}" style="width:${Math.min(100,100*ml/(u.obj||1)).toFixed(0)}%"></span></span>
+        <span class="sub">LAS du mois : ${ml} / ${u.obj}</span></button>`;
+      if(open){
+        html+=`<div class="xbody"><span class="label">Stock actuel</span>`;
+        if(!stk.length)html+=`<p class="hint">Pas encore de stock envoyé. Il apparaît dès que l'expert ouvre la nouvelle version de l'app.</p>`;
+        for(const g of stk){const tot=STOCK_ORDER.reduce((a,id)=>a+M(id).colors.reduce((s,c)=>s+((g.st[id]||{})[c]||0),0),0);
+          html+=`<div class="xst"><span class="hint">${esc(g.pdv)} · ${tot} appareil${tot>1?"s":""}${g.qo?` · ${g.qo} chez des collègues (QO)`:""} · mis à jour ${ago(g.at)}</span>`+
+            STOCK_ORDER.map(id=>{const m=M(id);return `<div class="mrow"><b>${m.btn}</b>${m.colors.map(c=>{const n=(g.st[id]||{})[c]||0;return `<span class="cnt${n<=0?" zero":""}" title="${m.name} ${COLORS[c].name}"><i style="background:${COLORS[c].hex}"></i>${n}</span>`}).join("")}</div>`}).join("")+`</div>`}
+        html+=`<span class="label">${teamPer==="today"?"Ventes du jour":"Ventes du mois"}</span>`;
+        html+=L.length?`<ul class="xsales">${L.slice(0,40).map(x=>`<li><span class="dot" style="background:${COLORS[x.color]?COLORS[x.color].hex:"#999"}"></span><span class="t">${teamPer==="today"?new Date(x.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):new Date(x.ts).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})} · ${M(x.model)?M(x.model).name:x.model} ${COLORS[x.color]?COLORS[x.color].short:""}</span><span class="chip ${x.cat!=="full"?"mgm":""}">${x.cat==="mgm"?"MGM":x.cat==="ref"?"REF":"FULL"} · ${String(x.ut).toUpperCase()}</span>${T.role==="admin"?`<button class="del" data-tdel="${x.id}" data-lbl="" aria-label="Supprimer cette vente">×<small></small></button>`:""}</li>`).join("")}</ul>${L.length>40?`<p class="hint">et ${L.length-40} autres</p>`:""}`:`<p class="hint">Aucune vente sur la période.</p>`;
+        html+=`</div>`}
+      html+=`</div>`}
+  }
+  if(T.role==="admin"){
+    const sups=T.users.filter(u=>u.role==="superviseur"||u.role==="admin");
+    html+=`<span class="label">Rôles et superviseurs (admin)</span><p class="hint">Choisis qui est superviseur, puis rattache chaque expert à son superviseur. Un superviseur voit en direct les ventes et le stock de ses experts, sans les fiches clients.</p><div class="roles">`+
+      T.users.map(u=>`<div class="r"><b>${esc(u.nom)}${u.pdv?` · <span class="ref">${esc(u.pdv)}</span>`:""}</b>
+        <select data-role="${u.id}" aria-label="Rôle de ${esc(u.nom)}">${Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${u.role===k?" selected":""}>${l}</option>`).join("")}</select>
+        <select data-sup="${u.id}" aria-label="Superviseur de ${esc(u.nom)}"${u.role==="superviseur"?" disabled":""}><option value="">Sans superviseur</option>${sups.filter(s=>s.id!==u.id).map(s=>`<option value="${s.id}"${u.sup===s.id?" selected":""}>${esc(s.nom)}</option>`).join("")}</select>
+        <label class="check"><input type="checkbox" data-board="${u.id}"${u.inBoard?" checked":""}> Apparaît dans le classement</label></div>`).join("")+`</div>`;
+  }
+  box.innerHTML=html;
+}
+window.renderTeam=renderTeam;
+$("teamPer").onclick=e=>{const b=e.target.closest("button");if(b){teamPer=b.dataset.v;renderTeam()}};
+$("teamBody").onclick=async e=>{
+  const t=e.target.closest("[data-x]");if(t){teamOpen=teamOpen===t.dataset.x?null:t.dataset.x;renderTeam();return}
+  const b=e.target.closest("[data-tdel]");if(!b||!armed(b))return;
+  b.disabled=true;const ok=await (window.teamDelete?window.teamDelete(b.dataset.tdel):Promise.resolve(false));
+  toast(ok?"Vente supprimée":"Suppression refusée");renderTeam()};
+$("teamBody").onchange=async e=>{const i=e.target,T=window.TEAM;if(!T||!window.teamUpdate)return;let id,patch;
+  if(i.dataset.role){id=i.dataset.role;patch={role:i.value};if(i.value==="superviseur"){patch.dans_classement=false;patch.superviseur_id=null}}
+  else if(i.dataset.sup!==undefined&&i.dataset.sup){id=i.dataset.sup;patch={superviseur_id:i.value||null}}
+  else if(i.dataset.board){id=i.dataset.board;patch={dans_classement:i.checked}}
+  if(!id)return;const ok=await window.teamUpdate(id,patch);toast(ok?"Équipe mise à jour":"Modification refusée");renderTeam()};
+setInterval(()=>{if(!document.querySelector('[data-view="equipe"]').hidden)renderTeam()},30000);
+// Démo en ligne (sans compte) : équipe d'exemple pour voir l'écran superviseur
+function demoTeam(){
+  const names=["Amine T.","Ines K.","Yassine M.","Sarra B."],me="u0",rnd=(()=>{let x=7;return()=>(x=(x*16807)%2147483647)/2147483647})();
+  const users=names.map((n,i)=>({id:"u"+i,nom:n,role:i===0?"admin":"sales_expert",pdv:PDVS[i%PDVS.length]||"Cun",sup:i?"u4":null,obj:60,inBoard:true}));
+  users.push({id:"u4",nom:"Superviseur exemple",role:"superviseur",pdv:"",sup:null,obj:60,inBoard:false});
+  const sales=[],stock={},gt={},now=Date.now(),day0=new Date().setHours(0,0,0,0),dom=new Date().getDate();
+  users.filter(u=>u.role!=="superviseur").forEach((u,i)=>{
+    const n=8+Math.floor(rnd()*30);for(let k=0;k<n;k++){const m=MODELS[Math.floor(rnd()*3)],c=m.colors[Math.floor(rnd()*m.colors.length)];
+      const ts=k<3+i?day0+Math.floor(rnd()*(now-day0)):now-Math.floor(rnd()*(dom-1+.01)*864e5)-(now-day0);
+      sales.push({id:u.id+"s"+k,uid:u.id,pdv:u.pdv,model:m.id,color:c,cat:rnd()<.7?"full":rnd()<.5?"mgm":"ref",ut:rnd()<.8?"las":"lau",ts})}
+    const st={};for(const m of MODELS){st[m.id]={};for(const c of m.colors)st[m.id][c]=Math.floor(rnd()*6)}
+    stock[u.id]=[{pdv:u.pdv,at:now-Math.floor(rnd()*50)*60000,st,qo:i===1?3:0}];gt[u.id]=Math.floor(rnd()*9)});
+  return{me,role:"admin",users,sales,stock,gt,at:now,live:false,demo:true}}
+addEventListener("load",()=>{if(window.sbClient)return;window.TEAM=demoTeam();
+  window.teamDelete=id=>{window.TEAM.sales=window.TEAM.sales.filter(x=>x.id!==id);return Promise.resolve(true)};
+  window.teamUpdate=(id,p)=>{const u=window.TEAM.users.find(u=>u.id===id);if(!u)return Promise.resolve(false);
+    if("role"in p)u.role=p.role;if("superviseur_id"in p)u.sup=p.superviseur_id;if("dans_classement"in p)u.inBoard=p.dans_classement;return Promise.resolve(true)};
+  showTeamTab(true);if(location.hash==="#equipe")go("equipe")});
 window.schedReady=true;renderSched();renderDue();setInterval(()=>{renderDue();if(!document.querySelector('[data-view="rapport"]').hidden)renderSched()},30000);
 const h=location.hash.slice(1); go(document.querySelector(`[data-view="${h}"]`)?h:"vendre");
 </script>

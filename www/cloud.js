@@ -111,10 +111,11 @@
         // Première connexion sur ce téléphone : on retire les données d'exemple
         S.sales = S.sales.filter(x => !x.example); S.gtd = {}; S.cloudUser = me.id;
       }
+      applyRole();
       await flush();
       await pull();
     } catch (e) { toast("Synchronisation impossible pour l'instant"); }
-    showAccount(); save(); renderAll();
+    showAccount(); save(); renderAll(); pushStock().catch(() => {});
   }
   async function pull() {
     const rows = [];
@@ -139,8 +140,8 @@
     const el = document.getElementById("acct"); if (!el) return;
     if (!me) { el.textContent = "Hors ligne · données sur ce téléphone"; return; }
     const n = S.queue.length;
-    el.innerHTML = `${esc(profile ? profile.nom : me.email)}${profile && profile.role === "admin" ? " · admin" : ""} · <span class="sync">${n ? n + " en attente d'envoi" : "synchronisé"}</span> · <a href="#" id="logout" style="color:var(--accent)">Déconnexion</a>`;
-    document.getElementById("logout").onclick = async e => { e.preventDefault(); await sb.auth.signOut(); me = null; profile = null; window.cloudBoardCache = {}; setMode("login"); box.hidden = false; showAccount(); };
+    el.innerHTML = `${esc(profile ? profile.nom : me.email)}${profile && profile.role === "admin" ? " · admin" : profile && profile.role === "superviseur" ? " · superviseur" : ""} · <span class="sync">${n ? n + " en attente d'envoi" : "synchronisé"}</span> · <a href="#" id="logout" style="color:var(--accent)">Déconnexion</a>`;
+    document.getElementById("logout").onclick = async e => { e.preventDefault(); await sb.auth.signOut(); me = null; profile = null; window.cloudBoardCache = {}; applyRole(); renderAll(); setMode("login"); box.hidden = false; showAccount(); };
   }
 
   // ---------- File d'attente et envoi ----------
@@ -209,6 +210,96 @@
       if (!c || !c.rows) return null;
     }
     return c.rows.map(r => ({ n: r.user_id === me.id ? `Toi · ${r.pdv || "?"}` : `${r.nom}${r.pdv ? " · " + r.pdv : ""}`, v: Number(r.las), me: r.user_id === me.id })).sort((a, b) => b.v - a.v);
+  };
+
+  // ---------- Rôles : l'admin supprime à tout moment, le superviseur voit son équipe ----------
+  function applyRole() {
+    const r = profile && me ? profile.role : null;
+    window.canDelAll = r === "admin";
+    const team = r === "admin" || r === "superviseur";
+    if (window.showTeamTab) window.showTeamTab(team);
+    if (team) startTeam(); else stopTeam();
+  }
+
+  // ---------- Stock actuel envoyé à la base (pour le superviseur) ----------
+  let lastStockSig = "", stockTimer = null;
+  async function pushStock() {
+    if (!me || !navigator.onLine) return;
+    const pid = pdvByName[S.pdv]; if (!pid || !S.base || !S.base[S.pdv]) return;
+    const st = stockOf(S.pdv), qo = window.qoOutAt ? qoOutAt(S.pdv) : {}, rows = [];
+    for (const m of MODELS) for (const c of m.colors)
+      rows.push({ user_id: me.id, pdv_id: pid, model_id: m.id, color_id: c, quantite: (st[m.id] && st[m.id][c]) || 0, qo_dehors: qo[m.id + "." + c] || 0 });
+    const sig = JSON.stringify(rows); if (sig === lastStockSig) return;
+    const at = new Date().toISOString();
+    const { error } = await sb.from("stock_actuel").upsert(rows.map(r => Object.assign({ maj_le: at }, r)), { onConflict: "user_id,pdv_id,model_id,color_id" });
+    if (!error) lastStockSig = sig; else console.warn("Stock non envoyé", error);
+  }
+  window.onSaved = () => { if (!me) return; clearTimeout(stockTimer); stockTimer = setTimeout(() => pushStock().catch(() => {}), 1500); };
+  addEventListener("online", () => pushStock().catch(() => {}));
+
+  // ---------- Vue équipe en direct ----------
+  let teamCh = null, teamLive = false, teamTimer = null, teamPoll = null, teamLoading = false;
+  async function loadTeam() {
+    if (!me || !profile || teamLoading) return; teamLoading = true;
+    try {
+      const { data: users, error } = await sb.from("profiles").select("id,nom,role,pdv_id,superviseur_id,objectif_las_mois,dans_classement").order("nom");
+      if (error) throw error;
+      const U = users.map(u => ({ id: u.id, nom: u.nom || "?", role: u.role, pdv: pdvById[u.pdv_id] || "", sup: u.superviseur_id || null, obj: u.objectif_las_mois || 60, inBoard: u.dans_classement !== false }));
+      const role = profile.role;
+      const ids = (role === "admin" ? U.filter(u => u.role !== "superviseur") : U.filter(u => u.sup === me.id)).map(u => u.id);
+      const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+      const sales = [], stock = {}, gt = {};
+      if (ids.length) {
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await sb.from("sales").select("id,user_id,pdv_id,model_id,color_id,categorie,user_type,vendu_le").in("user_id", ids).gte("vendu_le", m0.toISOString()).order("vendu_le").range(from, from + 999);
+          if (error) throw error;
+          for (const r of data) sales.push({ id: r.id, uid: r.user_id, pdv: pdvById[r.pdv_id] || "?", model: r.model_id, color: r.color_id, cat: r.categorie, ut: r.user_type, ts: Date.parse(r.vendu_le) });
+          if (data.length < 1000) break;
+        }
+        const { data: st } = await sb.from("stock_actuel").select("*").in("user_id", ids);
+        for (const r of st || []) {
+          const L = stock[r.user_id] = stock[r.user_id] || [], pdv = pdvById[r.pdv_id] || "?";
+          let g = L.find(x => x.pdv === pdv); if (!g) { g = { pdv, at: 0, st: {}, qo: 0 }; L.push(g); }
+          (g.st[r.model_id] = g.st[r.model_id] || {})[r.color_id] = r.quantite; g.qo += r.qo_dehors || 0; g.at = Math.max(g.at, Date.parse(r.maj_le));
+        }
+        for (const k in stock) stock[k].sort((a, b) => b.at - a.at);
+        const { data: g } = await sb.from("get_try_logs").select("user_id,nombre").in("user_id", ids).eq("jour", dkey(new Date()));
+        for (const r of g || []) gt[r.user_id] = (gt[r.user_id] || 0) + r.nombre;
+      }
+      window.TEAM = { me: me.id, role, users: U, sales, stock, gt, at: Date.now(), live: teamLive };
+      if (window.renderTeam) renderTeam();
+    } catch (e) { console.warn("Équipe", e); if (window.TEAM) { window.TEAM.live = false; renderTeam(); } }
+    finally { teamLoading = false; }
+  }
+  const queueTeam = () => { clearTimeout(teamTimer); teamTimer = setTimeout(loadTeam, 800); };
+  function startTeam() {
+    loadTeam();
+    if (!teamCh) {
+      teamCh = sb.channel("equipe-" + me.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: "sales" }, queueTeam)
+        .on("postgres_changes", { event: "*", schema: "public", table: "stock_actuel" }, queueTeam)
+        .subscribe(status => { teamLive = status === "SUBSCRIBED"; if (window.TEAM) { window.TEAM.live = teamLive; renderTeam(); } });
+    }
+    if (!teamPoll) teamPoll = setInterval(() => { if (!document.hidden) loadTeam(); }, 120000);
+  }
+  function stopTeam() {
+    if (teamCh) { sb.removeChannel(teamCh); teamCh = null; }
+    clearInterval(teamPoll); teamPoll = null; teamLive = false; window.TEAM = null;
+  }
+  window.teamRefresh = () => { if (me && profile && (profile.role === "admin" || profile.role === "superviseur")) loadTeam(); };
+  window.teamDelete = async id => {
+    if (!me) return false;
+    const { data, error } = await sb.from("sales").delete().eq("id", id).select("id");
+    if (error || !data || !data.length) return false;
+    const before = S.sales.length; S.sales = S.sales.filter(x => x.id !== id);
+    if (S.sales.length !== before) { save(); renderAll(); }
+    await loadTeam(); return true;
+  };
+  window.teamUpdate = async (id, patch) => {
+    if (!me) return false;
+    const { data, error } = await sb.from("profiles").update(patch).eq("id", id).select("id");
+    await loadTeam(); window.cloudBoardCache = {};
+    return !error && data && data.length > 0;
   };
 
   // ---------- Démarrage ----------
