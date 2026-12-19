@@ -141,7 +141,7 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:13px;color:var(--fg);b
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:20}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--ntabs,5),1fr)}
+nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
 .btn.danger{background:#b3261e;color:#fff}
 .modal{position:fixed;inset:0;z-index:60;background:rgb(0 0 0 / .45);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .modal .mbox{background:var(--surface);border-radius:16px;padding:18px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px rgb(0 0 0 / .3)}
@@ -170,6 +170,20 @@ nav.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:re
 .roles{display:flex;flex-direction:column;gap:8px}
 .roles .r{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
 .roles .r b{grid-column:1/3;font-size:14px}.roles select{padding:8px 10px;font-size:14px}.roles .check{grid-column:1/3}
+nav.tabs [data-more]{display:none}
+#menuBtn{flex:none;width:44px;height:44px;margin-left:-8px;border:0;border-radius:10px;background:none;color:var(--fg);display:grid;place-items:center;cursor:pointer}
+#menuBtn svg{width:24px;height:24px}
+#drawerBg{position:fixed;inset:0;z-index:40;background:rgb(0 0 0 / .4)}
+#drawer{position:fixed;top:0;bottom:0;left:0;z-index:41;width:min(300px,84vw);background:var(--surface);border-right:1px solid var(--line);
+  padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:4px;overflow-y:auto;transform:translateX(-105%);transition:transform .2s ease-out;visibility:hidden}
+#drawer.open{transform:none;visibility:visible}
+#drawer .dhead{font-family:var(--f-display);font-weight:700;font-size:18px;padding:4px 12px 12px}
+#drawer .dhead small{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted)}
+#drawer button{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--fg);font:inherit;font-size:16px;text-align:left;cursor:pointer}
+#drawer button svg{width:22px;height:22px;flex:none;color:var(--muted)}
+#drawer button[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#drawer button[aria-current="page"] svg{color:var(--accent)}
 nav.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;padding:10px 4px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current="page"]{color:var(--accent)}
@@ -179,6 +193,7 @@ h2{font-family:var(--f-display);font-size:20px;margin:0;text-wrap:balance}
 
 <div class="app">
   <header>
+    <button id="menuBtn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <h1>Sales Expert<small id="acct">Démo · données de test sur cet appareil</small></h1>
     <label class="label" for="pdv" hidden>Point de vente</label>
     <select id="pdv" aria-label="Point de vente"></select>
@@ -357,9 +372,11 @@ h2{font-family:var(--f-display);font-size:20px;margin:0;text-wrap:balance}
   <button data-tab="jour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2" stroke-linecap="round"/></svg>Mes ventes</button>
   <button data-tab="rapport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Rapports</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Stats</button>
-  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
-  <button data-tab="equipe" id="tabTeam" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8"/></svg>Équipe</button>
+  <button data-tab="stock" data-more><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
+  <button data-tab="equipe" id="tabTeam" data-more hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8"/></svg>Équipe</button>
 </div></nav>
+<div id="drawerBg" hidden></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"><div class="dhead">Sales Expert<small id="drawerSub"></small></div><div id="drawerList"></div></aside>
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mText"><div class="mbox"><b id="mTitle"></b><p id="mText"></p>
   <div class="row"><button class="btn ghost" id="mNo">Annuler</button><button class="btn danger" id="mYes">Supprimer</button></div></div></div>
@@ -892,10 +909,22 @@ $("copy").onclick=()=>{const t=$("report").textContent;
 
 // ---- Navigation ----
 function go(v){document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
-  document.querySelectorAll("nav.tabs button").forEach(b=>b.dataset.tab===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  document.querySelectorAll("nav.tabs button,#drawer button").forEach(b=>b.dataset.tab===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v); scrollTo(0,0);
   if(v==="equipe"){renderTeam();if(window.teamRefresh)window.teamRefresh()}}
 document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.tab)};
+// ---- Menu latéral : toutes les sections (la barre du bas garde les 4 principales) ----
+function buildDrawer(){const cur=(document.querySelector("nav.tabs button[aria-current]")||{}).dataset;
+  $("drawerList").innerHTML=[...document.querySelectorAll("nav.tabs button")].filter(b=>!b.hidden).map(b=>`<button data-tab="${b.dataset.tab}"${cur&&cur.tab===b.dataset.tab?' aria-current="page"':""}>${b.innerHTML}</button>`).join("");
+  $("drawerSub").textContent=($("acct")&&$("acct").firstChild&&$("acct").firstChild.textContent||"").trim()}
+function openDrawer(){buildDrawer();$("drawerBg").hidden=false;$("drawer").classList.add("open");$("drawer").setAttribute("aria-hidden","false");$("menuBtn").setAttribute("aria-expanded","true");
+  const f=$("drawer").querySelector('[aria-current="page"]')||$("drawer").querySelector("button");if(f)setTimeout(()=>f.focus(),50)}
+function closeDrawer(back){if(!$("drawer").classList.contains("open"))return;$("drawer").classList.remove("open");$("drawer").setAttribute("aria-hidden","true");$("drawerBg").hidden=true;$("menuBtn").setAttribute("aria-expanded","false");if(back!==false)$("menuBtn").focus()}
+$("menuBtn").onclick=openDrawer;$("drawerBg").onclick=()=>closeDrawer();
+$("drawerList").onclick=e=>{const b=e.target.closest("button");if(!b)return;closeDrawer(false);go(b.dataset.tab)};
+$("drawer").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeDrawer();return}
+  if(e.key==="Tab"){const f=[...$("drawer").querySelectorAll("button")];if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
 addEventListener("hashchange",()=>{const v=location.hash.slice(1);if(document.querySelector(`[data-view="${v}"]`))go(v)});
 $("pdv").innerHTML=PDVS.map(p=>`<option>${p}</option>`).join(""); $("pdv").value=S.pdv;
 $("pdv").onchange=()=>{S.pdv=$("pdv").value;lastArrival=null;lastCmd=null;save();renderAll()};
@@ -1167,12 +1196,15 @@ if(AS){document.addEventListener("visibilitychange",()=>{if(!document.hidden)asP
 // ---- Équipe : un superviseur voit en direct les ventes et le stock actuel de ses experts ; l'admin voit tout le monde ----
 // Les données viennent de la base partagée (cloud.js remplit window.TEAM). Les fiches clients n'y sont pas.
 let teamPer="today",teamOpen=null;
-function showTeamTab(on){$("tabTeam").hidden=!on;document.querySelector("nav.tabs div").style.setProperty("--ntabs",on?6:5);
+function showTeamTab(on){$("tabTeam").hidden=!on;
   if(!on&&!document.querySelector('[data-view="equipe"]').hidden)go("vendre")}
 window.showTeamTab=showTeamTab;
 const ago=t=>{if(!t)return"jamais";const m=Math.round((Date.now()-t)/60000);return m<1?"à l'instant":m<60?`il y a ${m} min`:m<1440?`il y a ${Math.round(m/60)} h`:`le ${new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`};
 const ROLE_LABEL={sales_expert:"Sales expert",superviseur:"Superviseur",admin:"Admin"};
-const teamExperts=T=>T.role==="admin"?T.users.filter(u=>u.role!=="superviseur"):T.users.filter(u=>u.sup===T.me);
+// Hiérarchie : un superviseur voit tous les experts en dessous de lui (Field Coachs puis leurs experts, etc.).
+const below=(T,id)=>{const out=[],seen=new Set([id]);let lvl=[id];while(lvl.length){const nx=T.users.filter(u=>lvl.includes(u.sup)&&!seen.has(u.id));nx.forEach(u=>{seen.add(u.id);out.push(u)});lvl=nx.map(u=>u.id)}return out};
+const teamExperts=T=>T.role==="admin"?T.users.filter(u=>u.role!=="superviseur"):below(T,T.me).filter(u=>u.role!=="superviseur");
+const supName=(T,u)=>{const s=T.users.find(x=>x.id===u.sup);return s&&s.id!==T.me?s.nom:""};
 function renderTeam(){
   const T=window.TEAM,box=$("teamBody");if(!box)return;setPressed($("teamPer"),teamPer);
   if(!T){$("teamLive").textContent="";box.innerHTML=`<p class="hint">Chargement de l'équipe…</p>`;return}
@@ -1181,7 +1213,7 @@ function renderTeam(){
   const from=teamPer==="today"?+d0:+m0,ex=teamExperts(T);
   const per=u=>T.sales.filter(x=>x.uid===u.id&&x.ts>=from),mon=u=>T.sales.filter(x=>x.uid===u.id&&x.ts>=+m0&&x.ut==="las").length;
   let html="";
-  if(!ex.length)html+=`<p class="hint">${T.role==="admin"?"Aucun expert inscrit pour l'instant.":"Aucun expert ne t'est encore rattaché. Demande à l'admin de t'attribuer tes experts."}</p>`;
+  if(!ex.length)html+=`<p class="hint">${T.role==="admin"?"Aucun expert inscrit pour l'instant.":"Aucun expert dans ton équipe pour l'instant. Demande à l'admin de te rattacher tes experts ou tes Field Coachs."}</p>`;
   else{
     const all=ex.flatMap(per),las=all.filter(x=>x.ut==="las").length,gt=ex.reduce((a,u)=>a+(T.gt[u.id]||0),0);
     const obj=ex.reduce((a,u)=>a+u.obj,0),mlas=ex.reduce((a,u)=>a+mon(u),0);
@@ -1190,7 +1222,7 @@ function renderTeam(){
     for(const u of ex.slice().sort((a,b)=>mon(b)-mon(a)||per(b).length-per(a).length)){
       const L=per(u).sort((a,b)=>b.ts-a.ts),ml=mon(u),open=teamOpen===u.id,stk=T.stock[u.id]||[],last=T.sales.filter(x=>x.uid===u.id).reduce((a,x)=>Math.max(a,x.ts),0);
       const lasN=L.filter(x=>x.ut==="las").length,mgm=L.filter(x=>x.cat!=="full").length;
-      html+=`<div class="xcard"><button class="xtop" data-x="${u.id}" aria-expanded="${open}"><b>${esc(u.nom)}${u.id===T.me?" (toi)":""}</b>
+      html+=`<div class="xcard"><button class="xtop" data-x="${u.id}" aria-expanded="${open}"><b>${esc(u.nom)}${u.id===T.me?" (toi)":""}${supName(T,u)?` <span class="ref">· équipe de ${esc(supName(T,u))}</span>`:""}</b>
         <span class="big">${L.length}<small>vente${L.length>1?"s":""}</small></span>
         <span class="sub">${esc(stk[0]?stk[0].pdv:u.pdv||"Point de vente ?")} · LAS ${lasN} · MGM/REF ${mgm}${teamPer==="today"?" · GT "+(T.gt[u.id]||0):""} · dernière vente ${ago(last)}</span>
         <span class="track" title="LAS du mois ${ml}/${u.obj}"><span class="fill${ml>=u.obj?" hit":""}" style="width:${Math.min(100,100*ml/(u.obj||1)).toFixed(0)}%"></span></span>
@@ -1210,10 +1242,10 @@ function renderTeam(){
     const sups=T.users.filter(u=>u.role==="superviseur"||u.role==="admin");
     html+=`<span class="label">Points de vente (admin)</span><p class="hint">${PDVS.length} point${PDVS.length>1?"s":""} de vente : ${PDVS.map(esc).join(", ")}.</p>
       <div class="row"><input id="newPdv" placeholder="Nom du nouveau point de vente" autocomplete="off" aria-label="Nom du nouveau point de vente"><button class="btn ghost" id="addPdv" style="flex:none">Ajouter</button></div>`;
-    html+=`<span class="label">Rôles et superviseurs (admin)</span><p class="hint">Choisis qui est superviseur, puis rattache chaque expert à son superviseur. Un superviseur voit en direct les ventes et le stock de ses experts, sans les fiches clients.</p><div class="roles">`+
+    html+=`<span class="label">Rôles et superviseurs (admin)</span><p class="hint">Choisis qui est superviseur, puis rattache chaque expert à son Field Coach, et chaque Field Coach à son propre superviseur. Un superviseur voit en direct les ventes et le stock de toute son équipe, à tous les niveaux, sans les fiches clients.</p><div class="roles">`+
       T.users.map(u=>`<div class="r"><b>${esc(u.nom)}${u.pdv?` · <span class="ref">${esc(u.pdv)}</span>`:""}</b>
         <select data-role="${u.id}" aria-label="Rôle de ${esc(u.nom)}">${Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${u.role===k?" selected":""}>${l}</option>`).join("")}</select>
-        <select data-sup="${u.id}" aria-label="Superviseur de ${esc(u.nom)}"${u.role==="superviseur"?" disabled":""}><option value="">Sans superviseur</option>${sups.filter(s=>s.id!==u.id).map(s=>`<option value="${s.id}"${u.sup===s.id?" selected":""}>${esc(s.nom)}</option>`).join("")}</select>
+        <select data-sup="${u.id}" aria-label="Superviseur de ${esc(u.nom)}"><option value="">Sans superviseur</option>${sups.filter(s=>s.id!==u.id&&!below(T,u.id).some(b=>b.id===s.id)).map(s=>`<option value="${s.id}"${u.sup===s.id?" selected":""}>${esc(s.nom)}</option>`).join("")}</select>
         <label class="check"><input type="checkbox" data-board="${u.id}"${u.inBoard?" checked":""}> Apparaît dans le classement</label>
         ${u.id!==T.me?`<button class="btn ghost" data-pw="${u.id}" style="grid-column:1/3;padding:9px 12px;font-size:14px">Mot de passe oublié : en donner un provisoire</button>`:""}</div>`).join("")+`</div>`;
   }
@@ -1238,7 +1270,7 @@ $("teamBody").onclick=async e=>{
   b.disabled=true;const ok=await (window.teamDelete?window.teamDelete(b.dataset.tdel):Promise.resolve(false));
   toast(ok?"Vente supprimée":"Suppression refusée");renderTeam()};
 $("teamBody").onchange=async e=>{const i=e.target,T=window.TEAM;if(!T||!window.teamUpdate)return;let id,patch;
-  if(i.dataset.role){id=i.dataset.role;patch={role:i.value};if(i.value==="superviseur"){patch.dans_classement=false;patch.superviseur_id=null}}
+  if(i.dataset.role){id=i.dataset.role;patch={role:i.value};if(i.value==="superviseur"){patch.dans_classement=false}}
   else if(i.dataset.sup!==undefined&&i.dataset.sup){id=i.dataset.sup;patch={superviseur_id:i.value||null}}
   else if(i.dataset.board){id=i.dataset.board;patch={dans_classement:i.checked}}
   if(!id)return;const ok=await window.teamUpdate(id,patch);toast(ok?"Équipe mise à jour":"Modification refusée");renderTeam()};
@@ -1247,7 +1279,7 @@ setInterval(()=>{if(!document.querySelector('[data-view="equipe"]').hidden)rende
 function demoTeam(){
   const names=["Amine T.","Ines K.","Yassine M.","Sarra B."],me="u0",rnd=(()=>{let x=7;return()=>(x=(x*16807)%2147483647)/2147483647})();
   const users=names.map((n,i)=>({id:"u"+i,nom:n,role:i===0?"admin":"sales_expert",pdv:PDVS[i%PDVS.length]||"Cun",sup:i?"u4":null,obj:60,inBoard:true}));
-  users.push({id:"u4",nom:"Superviseur exemple",role:"superviseur",pdv:"",sup:null,obj:60,inBoard:false});
+  users.push({id:"u4",nom:"Field Coach exemple",role:"superviseur",pdv:"",sup:"u5",obj:60,inBoard:false},{id:"u5",nom:"Responsable exemple",role:"superviseur",pdv:"",sup:null,obj:60,inBoard:false});
   const sales=[],stock={},gt={},now=Date.now(),day0=new Date().setHours(0,0,0,0),dom=new Date().getDate();
   users.filter(u=>u.role!=="superviseur").forEach((u,i)=>{
     const n=8+Math.floor(rnd()*30);for(let k=0;k<n;k++){const m=MODELS[Math.floor(rnd()*3)],c=m.colors[Math.floor(rnd()*m.colors.length)];

@@ -1,0 +1,56 @@
+name: Construire l'APK de la nouvelle app (Expo)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Vérifier le code (TypeScript)
+        run: npx tsc --noEmit
+      - name: Préparer le projet Android
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+      - name: Compiler l'APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Renommer l'APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk ../sales-expert-nouvelle.apk
+      - name: Joindre l'APK au build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sales-expert-nouvelle-apk
+          path: sales-expert-nouvelle.apk
+      - name: Publier l'APK (dernière version)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: expo-latest
+          name: Nouvelle app Sales Expert (Expo, en test)
+          body: "Nouvelle version de l'app (React Native / Expo), construite automatiquement. Elle s'installe à côté de l'app actuelle. Télécharge sales-expert-nouvelle.apk et installe-le sur Android."
+          prerelease: true
+          files: sales-expert-nouvelle.apk

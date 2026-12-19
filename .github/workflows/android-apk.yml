@@ -3,6 +3,9 @@ name: Construire l'APK Android
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'mobile/**'
+      - '.github/workflows/mobile-apk.yml'
   workflow_dispatch:
 
 permissions:

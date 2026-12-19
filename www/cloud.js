@@ -326,7 +326,10 @@
       if (error) throw error;
       const U = users.map(u => ({ id: u.id, nom: u.nom || "?", role: u.role, pdv: pdvById[u.pdv_id] || "", sup: u.superviseur_id || null, obj: u.objectif_las_mois || 60, inBoard: u.dans_classement !== false }));
       const role = profile.role;
-      const ids = (role === "admin" ? U.filter(u => u.role !== "superviseur") : U.filter(u => u.sup === me.id)).map(u => u.id);
+      // Hiérarchie : tous les experts sous ce superviseur, à tous les niveaux.
+      const under = []; { const seen = new Set([me.id]); let lvl = [me.id];
+        while (lvl.length) { const nx = U.filter(u => lvl.includes(u.sup) && !seen.has(u.id)); nx.forEach(u => { seen.add(u.id); under.push(u); }); lvl = nx.map(u => u.id); } }
+      const ids = (role === "admin" ? U.filter(u => u.role !== "superviseur") : under.filter(u => u.role !== "superviseur")).map(u => u.id);
       const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
       const sales = [], stock = {}, gt = {};
       if (ids.length) {
