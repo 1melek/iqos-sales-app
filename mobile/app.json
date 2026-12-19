@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Sales Expert Nouvelle",
+    "slug": "sales-expert",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tn.salesexpert.nouvelle"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2f45c4",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "tn.salesexpert.nouvelle"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "salesexpert",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
