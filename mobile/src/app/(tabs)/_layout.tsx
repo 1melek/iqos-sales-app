@@ -28,7 +28,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Vendre', tabBarIcon: icon('add-circle-outline') }} />
       <Tabs.Screen name="ventes" options={{ title: 'Mes ventes', tabBarIcon: icon('list-outline') }} />
       <Tabs.Screen name="rapport" options={{ title: 'Rapport', tabBarIcon: icon('logo-whatsapp') }} />
-      {/* Compte : dans le menu latéral seulement. */}
+      {/* Dans le menu latéral seulement. */}
+      <Tabs.Screen name="qo" options={{ title: 'Quick ordering', href: null }} />
       <Tabs.Screen name="compte" options={{ title: 'Compte', href: null }} />
     </Tabs>
   );

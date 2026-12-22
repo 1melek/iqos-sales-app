@@ -10,10 +10,11 @@ import { useTheme } from './ui';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // Toutes les sections de l'app. La barre du bas n'en garde que les principales.
-export const SECTIONS: { href: '/' | '/ventes' | '/rapport' | '/compte'; title: string; icon: IconName }[] = [
+export const SECTIONS: { href: '/' | '/ventes' | '/rapport' | '/qo' | '/compte'; title: string; icon: IconName }[] = [
   { href: '/', title: 'Vendre', icon: 'add-circle-outline' },
   { href: '/ventes', title: 'Mes ventes', icon: 'list-outline' },
   { href: '/rapport', title: 'Rapport', icon: 'logo-whatsapp' },
+  { href: '/qo', title: 'Quick ordering', icon: 'swap-horizontal-outline' },
   { href: '/compte', title: 'Compte', icon: 'person-circle-outline' },
 ];
 

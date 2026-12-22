@@ -145,6 +145,7 @@ export function Field(props: TextInputProps & { label: string }) {
       <Label>{label}</Label>
       <TextInput
         placeholderTextColor={t.muted}
+        accessibilityLabel={label}
         {...rest}
         style={[
           { borderWidth: 1, borderColor: t.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: t.fg, fontSize: 16, backgroundColor: t.bg },

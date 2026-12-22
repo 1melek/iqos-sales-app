@@ -43,6 +43,13 @@ export type Sale = {
   vendu_le: string; // ISO
 };
 
+// Quick ordering : un collègue prend des appareils et les vend ailleurs. Ces ventes ne sont pas
+// des ventes officielles (hors total, objectif, classement). Gardé sur le téléphone, comme dans l'app actuelle.
+export type QoItem = { model_id: string; color_id: string; qty: number };
+export type QoOut = { id: string; pdv_id: string; who: string; ts: string; items: QoItem[] };
+export type QoRet = { id: string; pdv_id: string; who: string; model_id: string; color_id: string; qty: number; ts: string };
+export type QoSale = Sale & { qo: string; qoPos: string; contact?: { telephone: string; email: string } };
+
 type Op =
   | { op: 'sale'; sale: Sale; customer?: Customer }
   | { op: 'edit'; sale: Sale; customer?: Customer }
@@ -57,6 +64,9 @@ export type State = {
   sales: Sale[]; // mois en cours + mois précédent
   gt: Record<string, number>; // `${pdv_id}|${jour}`
   queue: Op[];
+  qoOut: QoOut[];
+  qoRet: QoRet[];
+  qoSales: QoSale[];
   syncing: boolean;
   lastSync: string | null;
   syncError: string | null;
@@ -70,6 +80,9 @@ const initial: State = {
   sales: [],
   gt: {},
   queue: [],
+  qoOut: [],
+  qoRet: [],
+  qoSales: [],
   syncing: false,
   lastSync: null,
   syncError: null,
@@ -169,6 +182,56 @@ export async function updateProfile(patch: Partial<Pick<Profile, 'pdv_id' | 'nom
   const { error } = await supabase.from('profiles').update(patch).eq('id', state.profile.id);
   if (error) throw error;
   set({ profile: { ...state.profile, ...patch } });
+}
+
+// ---------- Quick ordering ----------
+
+const key = (m: string, c: string) => `${m}.${c}`;
+
+/** Appareils encore chez chaque collègue (ou chez un seul), par « modèle.couleur ». */
+export function qoBalance(st: State, pdv_id: string, who?: string): Record<string, number> {
+  const b: Record<string, number> = {};
+  const mine = (x: { pdv_id: string }, w: string) => x.pdv_id === pdv_id && (!who || w === who);
+  for (const o of st.qoOut) if (mine(o, o.who)) for (const it of o.items) b[key(it.model_id, it.color_id)] = (b[key(it.model_id, it.color_id)] ?? 0) + it.qty;
+  for (const x of st.qoSales) if (mine(x, x.qo)) b[key(x.model_id, x.color_id)] = (b[key(x.model_id, x.color_id)] ?? 0) - 1;
+  for (const t of st.qoRet) if (mine(t, t.who)) b[key(t.model_id, t.color_id)] = (b[key(t.model_id, t.color_id)] ?? 0) - t.qty;
+  return b;
+}
+
+export function qoTotals(st: State, pdv_id: string, who?: string) {
+  const f = (x: { pdv_id: string }, w: string) => x.pdv_id === pdv_id && (!who || w === who);
+  const out = st.qoOut.filter((o) => f(o, o.who)).reduce((a, o) => a + o.items.reduce((n, i) => n + i.qty, 0), 0);
+  const sold = st.qoSales.filter((x) => f(x, x.qo)).length;
+  const ret = st.qoRet.filter((t) => f(t, t.who)).reduce((a, t) => a + t.qty, 0);
+  return { out, sold, ret, left: out - sold - ret };
+}
+
+export function qoNames(st: State, pdv_id: string): string[] {
+  return [...new Set(st.qoOut.filter((o) => o.pdv_id === pdv_id).map((o) => o.who))];
+}
+
+export function addQoOut(pdv_id: string, who: string, items: QoItem[]) {
+  const o: QoOut = { id: newId(), pdv_id, who: who.trim(), ts: new Date().toISOString(), items: items.filter((i) => i.qty > 0) };
+  set({ qoOut: [...state.qoOut, o] });
+  return o;
+}
+
+export function addQoReturn(pdv_id: string, who: string, model_id: string, color_id: string) {
+  set({ qoRet: [...state.qoRet, { id: newId(), pdv_id, who, model_id, color_id, qty: 1, ts: new Date().toISOString() }] });
+}
+
+export function addQoSale(sale: Omit<QoSale, 'id'>) {
+  const s: QoSale = { ...sale, id: newId() };
+  set({ qoSales: [...state.qoSales, s] });
+  return s;
+}
+
+export function editQoSale(sale: QoSale) {
+  set({ qoSales: state.qoSales.map((x) => (x.id === sale.id ? sale : x)) });
+}
+
+export function deleteQoSale(id: string) {
+  set({ qoSales: state.qoSales.filter((x) => x.id !== id) });
 }
 
 // ---------- Synchronisation ----------

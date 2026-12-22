@@ -9,10 +9,11 @@ Les deux utilisent la même base Supabase et s'installent côte à côte sur And
 - Mes ventes : jour par jour, Get & Try, modifier, supprimer (avec confirmation).
 - Rapport de ventes du jour au format du groupe, envoi WhatsApp / copier / partager.
 - Compte : point de vente, synchronisation, déconnexion.
+- Quick ordering (menu latéral) : sorties chez les collègues, ventes QO (Vendre › Quick ordering, avec le POS), retours, rapport QO. Gardé sur le téléphone, hors ventes officielles.
 - Hors ligne : tout est gardé sur le téléphone et envoyé dès que le réseau revient.
 
 ## À venir
-Stats et objectif, classement, stock, arrivages, commandes, Quick ordering, scan des codes, équipe (superviseurs), envoi automatique WhatsApp.
+Stats et objectif, classement, stock, arrivages, commandes, scan des codes, équipe (superviseurs), envoi automatique WhatsApp.
 
 ## Développer
 ```bash

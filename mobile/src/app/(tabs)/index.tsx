@@ -4,7 +4,7 @@ import { ScrollView, Switch, Text, View } from 'react-native';
 
 import { Button, Card, Chip, Field, Label, Muted, Notice, Row, Stepper, useTheme } from '@/components/ui';
 import { CATEGORIES, Categorie, UserType } from '@/lib/catalog';
-import { addSale, Customer, editSale, getState, newId, useStore } from '@/lib/store';
+import { addQoSale, addSale, Customer, editQoSale, editSale, getState, newId, qoBalance, qoNames, qoTotals, useStore } from '@/lib/store';
 
 const EMPTY = { prenom: '', nom: '', telephone: '', email: '' };
 
@@ -27,6 +27,11 @@ export default function Vendre() {
   const [consent, setConsent] = useState(false);
   const [done, setDone] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  // Mode « Quick ordering » : vente faite par un collègue avec des appareils sortis en QO.
+  const [mode, setMode] = useState<'me' | 'qo'>('me');
+  const [qoWho, setQoWho] = useState('');
+  const [qoPos, setQoPos] = useState('');
+  const st = useStore((s) => s);
 
   const m = catalog.models.find((x) => x.id === model);
 
@@ -41,14 +46,21 @@ export default function Vendre() {
     setClient(EMPTY);
     setConsent(false);
     setEditing(null);
+    setQoPos('');
   }
 
   // Ouvrir une vente existante en modification (depuis « Mes ventes »).
   useEffect(() => {
     if (!edit) return;
-    const s = getState().sales.find((x) => x.id === edit);
+    const qs = getState().qoSales.find((x) => x.id === edit);
+    const s = qs ?? getState().sales.find((x) => x.id === edit);
     if (!s) return;
     setEditing(s.id);
+    setMode(qs ? 'qo' : 'me');
+    if (qs) {
+      setQoWho(qs.qo);
+      setQoPos(qs.qoPos);
+    }
     setModel(s.model_id);
     setColor(s.color_id);
     setCat(s.categorie);
@@ -67,14 +79,32 @@ export default function Vendre() {
   const effectiveUt = forcedUt ?? ut;
 
   const hasClientData = withClient && Object.values(client).some((v) => v.trim());
+  const pdvId = profile?.pdv_id ?? null;
+  const names = useMemo(() => (pdvId ? qoNames(st, pdvId) : []), [st, pdvId]);
+  const balance = useMemo(() => (pdvId && qoWho ? qoBalance(st, pdvId, qoWho) : {}), [st, pdvId, qoWho]);
+  useEffect(() => {
+    if (mode === 'qo' && !qoWho && names.length) setQoWho(names[0]);
+  }, [mode, qoWho, names]);
+  // En modification, l'appareil de la vente elle-même compte comme disponible.
+  const editedQo = editing ? st.qoSales.find((x) => x.id === editing) : undefined;
+  const qoLeft = (m: string, c: string) =>
+    (balance[`${m}.${c}`] ?? 0) + (editedQo && editedQo.qo === qoWho && editedQo.model_id === m && editedQo.color_id === c ? 1 : 0);
+
   const problem = useMemo(() => {
-    if (!profile?.pdv_id) return "Choisis d'abord ton point de vente dans l'onglet Compte.";
+    if (!pdvId) return "Choisis d'abord ton point de vente dans l'onglet Compte.";
+    if (mode === 'qo') {
+      if (!names.length) return "Enregistre d'abord une sortie dans le menu › Quick ordering.";
+      if (!qoWho) return 'Choisis le collègue.';
+    }
     if (!model) return 'Choisis le modèle.';
     if (!color) return 'Choisis la couleur.';
+    if (mode === 'qo' && qoLeft(model, color) <= 0) return `${qoWho} n'a plus de ${m?.nom} ${catalog.colors[color]?.nom} en QO.`;
     if (!effectiveUt) return 'Choisis LAU ou LAS.';
+    if (mode === 'qo' && !qoPos.trim()) return 'Écris le point de vente (POS) où le collègue a vendu.';
     if (hasClientData && !consent) return "Coche l'accord du client avant d'enregistrer sa fiche.";
     return '';
-  }, [profile?.pdv_id, model, color, effectiveUt, hasClientData, consent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdvId, mode, names, qoWho, qoPos, balance, editedQo, model, color, effectiveUt, hasClientData, consent]);
 
   function save() {
     if (problem || !profile?.pdv_id || !model || !color || !effectiveUt) return;
@@ -98,6 +128,20 @@ export default function Vendre() {
       code_unique: null,
     };
     const label = `${m?.nom} ${catalog.colors[color]?.nom}`;
+    if (mode === 'qo') {
+      // Vente QO : gardée sur le téléphone, hors ventes officielles. La fiche client n'est pas envoyée au serveur.
+      const clientName = hasClientData ? `${client.prenom.trim()} ${client.nom.trim()}`.trim() : '';
+      const contact = hasClientData ? { telephone: client.telephone.trim(), email: client.email.trim().toLowerCase() } : undefined;
+      if (editing && editedQo) {
+        editQoSale({ ...editedQo, ...base, pdv_id: editedQo.pdv_id, qo: qoWho, qoPos: qoPos.trim(), client: clientName || editedQo.client, contact: contact ?? editedQo.contact });
+        setDone(`Vente QO modifiée : ${label}`);
+      } else {
+        addQoSale({ ...base, customer_id: null, client: clientName, contact, vendu_le: new Date().toISOString(), qo: qoWho, qoPos: qoPos.trim() });
+        setDone(`Vente QO enregistrée : ${label} (${qoWho}, ${qoPos.trim()})`);
+      }
+      reset();
+      return;
+    }
     if (editing) {
       const old = getState().sales.find((x) => x.id === editing);
       if (old) {
@@ -127,6 +171,56 @@ export default function Vendre() {
       )}
       {done ? <Notice text={done} kind="good" /> : null}
 
+      <Row>
+        <Chip label="Ma vente" selected={mode === 'me'} onPress={() => setMode('me')} disabled={!!editing && mode !== 'me'} />
+        <Chip label="Quick ordering" selected={mode === 'qo'} onPress={() => setMode('qo')} disabled={!!editing && mode !== 'qo'} />
+      </Row>
+
+      {mode === 'qo' && (
+        <Card>
+          {names.length ? (
+            <>
+              <View>
+                <Label>Collègue</Label>
+                <Row>
+                  {names.map((w) => (
+                    <Chip key={w} label={`${w} · ${qoTotals(st, pdvId!, w).left}`} selected={qoWho === w} onPress={() => setQoWho(w)} />
+                  ))}
+                </Row>
+              </View>
+              {qoWho ? (
+                <Muted>
+                  {Object.entries(balance).filter(([, n]) => n > 0).length
+                    ? `Chez ${qoWho} : ` +
+                      Object.entries(balance)
+                        .filter(([, n]) => n > 0)
+                        .map(([k, n]) => {
+                          const [mm, cc] = k.split('.');
+                          return `${n} ${catalog.models.find((x) => x.id === mm)?.libelle_vente ?? mm} ${catalog.colors[cc]?.court ?? cc}`;
+                        })
+                        .join(', ')
+                    : `${qoWho} n'a plus d'appareil en QO.`}
+                </Muted>
+              ) : null}
+              <Field label="Point de vente du collègue (POS)" value={qoPos} onChangeText={setQoPos} autoComplete="off" />
+              {(() => {
+                const used = [...new Set(st.qoSales.map((x) => x.qoPos).filter(Boolean))];
+                return used.length ? (
+                  <Row>
+                    {used.slice(-6).map((p) => (
+                      <Chip key={p} label={p} selected={qoPos.trim() === p} onPress={() => setQoPos(p)} />
+                    ))}
+                  </Row>
+                ) : null;
+              })()}
+              <Muted>Les ventes QO ne comptent pas dans tes ventes officielles, ton objectif ni le classement.</Muted>
+            </>
+          ) : (
+            <Muted>Enregistre d'abord une sortie dans le menu › Quick ordering.</Muted>
+          )}
+        </Card>
+      )}
+
       <Card>
         <View>
           <Label>Modèle</Label>
@@ -150,7 +244,14 @@ export default function Vendre() {
             <Label>Couleur</Label>
             <Row>
               {m.colors.map((c) => (
-                <Chip key={c} label={catalog.colors[c]?.nom ?? c} dot={catalog.colors[c]?.hex} selected={color === c} onPress={() => setColor(c)} />
+                <Chip
+                key={c}
+                label={mode === 'qo' ? `${catalog.colors[c]?.nom ?? c} (${qoLeft(m.id, c)})` : catalog.colors[c]?.nom ?? c}
+                dot={catalog.colors[c]?.hex}
+                selected={color === c}
+                onPress={() => setColor(c)}
+                disabled={mode === 'qo' && qoLeft(m.id, c) <= 0 && color !== c}
+              />
               ))}
             </Row>
           </View>
@@ -210,7 +311,7 @@ export default function Vendre() {
       )}
 
       {problem ? <Muted>{problem}</Muted> : null}
-      <Button title={editing ? 'Enregistrer les modifications' : 'Enregistrer la vente'} onPress={save} disabled={!!problem} />
+      <Button title={editing ? 'Enregistrer les modifications' : mode === 'qo' ? 'Enregistrer la vente QO' : 'Enregistrer la vente'} onPress={save} disabled={!!problem} />
       {editing && <Button title="Annuler la modification" kind="secondary" onPress={reset} />}
     </ScrollView>
   );

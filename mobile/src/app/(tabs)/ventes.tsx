@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, Muted, Stepper, Title, useTheme } from '@/components/ui';
 import { dateLabel, dayKey, timeLabel } from '@/lib/dates';
-import { deleteSale, Sale, setGt, useStore } from '@/lib/store';
+import { deleteQoSale, deleteSale, QoSale, Sale, setGt, useStore } from '@/lib/store';
 
 export default function MesVentes() {
   const t = useTheme();
@@ -15,13 +15,19 @@ export default function MesVentes() {
   const queue = useStore((s) => s.queue);
   const pending = useMemo(() => new Set(queue.flatMap((q) => (q.op === 'sale' || q.op === 'edit' ? [q.sale.id] : []))), [queue]);
   const [offset, setOffset] = useState(0); // 0 = aujourd'hui, 1 = hier…
-  const [open, setOpen] = useState<Sale | null>(null);
-  const [confirm, setConfirm] = useState<Sale | null>(null);
+  const qoSales = useStore((s) => s.qoSales);
+  const [open, setOpen] = useState<Sale | QoSale | null>(null);
+  const [confirm, setConfirm] = useState<Sale | QoSale | null>(null);
+  const isQo = (s: Sale | QoSale): s is QoSale => 'qo' in s;
 
   const day = new Date();
   day.setDate(day.getDate() - offset);
   const key = dayKey(day);
   const list = useMemo(() => sales.filter((s) => dayKey(s.vendu_le) === key).sort((a, b) => b.vendu_le.localeCompare(a.vendu_le)), [sales, key]);
+  const qoList = useMemo(
+    () => qoSales.filter((s) => dayKey(s.vendu_le) === key && s.pdv_id === profile?.pdv_id).sort((a, b) => b.vendu_le.localeCompare(a.vendu_le)),
+    [qoSales, key, profile?.pdv_id],
+  );
   const las = list.filter((s) => s.user_type === 'las').length;
   const gt = profile?.pdv_id ? gtMap[`${profile.pdv_id}|${key}`] ?? 0 : 0;
 
@@ -71,6 +77,28 @@ export default function MesVentes() {
         ))}
       </Card>
 
+      {qoList.length > 0 && (
+        <Card>
+          <Title>{`Quick ordering : ${qoList.length} vente${qoList.length > 1 ? 's' : ''}`}</Title>
+          <Muted>Faites par tes collègues, hors ventes officielles.</Muted>
+          {qoList.map((s) => (
+            <Pressable
+              key={s.id}
+              onPress={() => setOpen(s)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}
+            >
+              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: catalog.colors[s.color_id]?.hex ?? '#999' }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.fg, fontSize: 15, fontWeight: '600' }}>{label(s)}</Text>
+                <Muted>
+                  {timeLabel(s.vendu_le)} · QO · {s.qo} à {s.qoPos} · {catLabel(s)} · {s.user_type.toUpperCase()}
+                </Muted>
+              </View>
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
       <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }}>
           {open && (
@@ -79,6 +107,7 @@ export default function MesVentes() {
               <Muted>
                 {dateLabel(open.vendu_le)} à {timeLabel(open.vendu_le)} · {catLabel(open)} · {open.user_type.toUpperCase()}
               </Muted>
+              {isQo(open) ? <Muted>Quick ordering : vendu par {open.qo} à {open.qoPos} (hors ventes officielles)</Muted> : null}
               {open.parrain ? <Muted>Parrain : {open.parrain}</Muted> : null}
               {open.client ? <Muted>Client : {open.client}</Muted> : <Muted>Sans fiche client</Muted>}
               <Button
@@ -115,7 +144,8 @@ export default function MesVentes() {
                 title="Supprimer la vente"
                 kind="danger"
                 onPress={() => {
-                  deleteSale(confirm.id);
+                  if (isQo(confirm)) deleteQoSale(confirm.id);
+                  else deleteSale(confirm.id);
                   setConfirm(null);
                 }}
               />
